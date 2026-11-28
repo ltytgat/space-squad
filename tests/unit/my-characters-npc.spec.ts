@@ -2,13 +2,13 @@ import { createElement } from 'react'
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-const mocks = vi.hoisted(() => ({ create: vi.fn(), save: vi.fn(), push: vi.fn() }))
+const mocks = vi.hoisted(() => ({ create: vi.fn(), save: vi.fn(), update: vi.fn(), push: vi.fn() }))
 vi.mock('@/app/(frontend)/mes-personnages/actions', () => ({
   createOwnedCharacter: mocks.create, selectOwnedCharacter: vi.fn(), deleteOwnedCharacter: vi.fn(),
 }))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: mocks.push }) }))
 vi.mock('@/app/(frontend)/characters/[id]/actions', () => ({
-  updateCharacterInEditMode: mocks.save, updateCharacter: vi.fn(), updateCharacterNotes: vi.fn(),
+  updateCharacterInEditMode: mocks.save, updateCharacter: mocks.update, updateCharacterNotes: vi.fn(),
   assignCharacterSkillPoint: vi.fn(), searchCharacterEditCatalog: vi.fn(), updateWeaponStatus: vi.fn(),
   reloadWeapon: vi.fn(), updateMalus: vi.fn(),
 }))
@@ -82,5 +82,63 @@ describe('blank NPC sheet', () => {
     await waitFor(() => expect(mocks.save).toHaveBeenCalledWith(20, expect.objectContaining({
       nom: 'Le mécano', force: 12, coachingForceLabel: 'Endurance', coachingForceMax: 3,
     })))
+  })
+
+  it('does not add an empty weapon slot to inventory when equipping a reserve weapon', async () => {
+    vi.stubGlobal('alert', vi.fn())
+    mocks.update.mockResolvedValue({ success: true })
+    const view = render(createElement(CharacterClient, {
+      character: {
+        id: 20,
+        user: 7,
+        typePersonnage: 'pnj',
+        creationEtape: 'termine',
+        armePrincipale: { item: null, customItem: null, mods: [], munitionsActuelles: 0, chargeurRelie: null },
+        inventaireArmes: [{ item: { id: 31, nom: 'Fusil', categorie: 'fusil-assaut' }, mods: [], munitionsActuelles: 0 }],
+      },
+      isAdmin: false, isOwner: true, editMode: false, factions: [], allBaseSkills: [], relatedShips: [], relatedVehicles: [],
+    }))
+
+    fireEvent.click(screen.getAllByTitle("Changer d'arme")[0])
+    fireEvent.click(view.container.querySelector('.char-selector-list .char-selector-item')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    expect(mocks.update.mock.calls[0][1].inventaireArmes).toEqual([])
+  })
+
+  it('equips a custom reserve weapon without adding an empty weapon entry to inventory', async () => {
+    vi.stubGlobal('alert', vi.fn())
+    mocks.update.mockResolvedValue({ success: true })
+    const view = render(createElement(CharacterClient, {
+      character: {
+        id: 20,
+        user: 7,
+        typePersonnage: 'pnj',
+        creationEtape: 'termine',
+        armePrincipale: { item: null, customItem: null, mods: [], munitionsActuelles: 0, chargeurRelie: null },
+        inventaireArmes: [],
+        inventaireEquipementsCustom: [{
+          id: 32,
+          nom: 'Fusil personnalisé',
+          categorieEquipement: 'arme',
+          categorie: 'fusil-assaut',
+          typeArme: 'cinetique',
+          proprietesFigees: { nom: 'Fusil personnalisé', categorie: 'fusil-assaut', type: ['cinetique'] },
+          mods: [],
+          munitionsActuelles: 4,
+        }],
+      },
+      isAdmin: false, isOwner: true, editMode: false, factions: [], allBaseSkills: [], relatedShips: [], relatedVehicles: [],
+    }))
+
+    fireEvent.click(screen.getAllByTitle("Changer d'arme")[0])
+    fireEvent.click(view.container.querySelector('.char-selector-list .char-selector-item')!)
+    fireEvent.click(screen.getByRole('button', { name: 'Valider' }))
+
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled())
+    const saveData = mocks.update.mock.calls[0][1]
+    expect(saveData.inventaireArmes).toEqual([])
+    expect(saveData.armePrincipale).toEqual(expect.objectContaining({ item: null, customItem: 32 }))
   })
 })

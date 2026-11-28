@@ -114,6 +114,7 @@ function addWeaponToInventory(character: any, weaponGroup: any) {
     }
     return
   }
+  if (!relationId(weaponFromGroup(weaponGroup))) return
   character.inventaireArmes = [...(character.inventaireArmes ?? []), weaponGroup]
 }
 
@@ -127,6 +128,7 @@ function addArmorToInventory(character: any, armorGroup: any) {
     }
     return
   }
+  if (!relationId(armorFromGroup(armorGroup))) return
   character.inventaireArmures = [...(character.inventaireArmures ?? []), armorGroup]
 }
 
