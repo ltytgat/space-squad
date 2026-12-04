@@ -10,6 +10,7 @@ export function SiteFooter() {
         </div>
         <nav className="ss-footer-nav" aria-label="Liens du pied de page">
           <a href="/contact">Contact</a>
+          <a href="/confidentialite">Données personnelles & cookies</a>
         </nav>
         <p className="ss-footer-legal">
           © {new Date().getFullYear()} Space Squad — Marque déposée. Tous droits réservés.
