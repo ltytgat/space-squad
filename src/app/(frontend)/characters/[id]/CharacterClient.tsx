@@ -1141,7 +1141,7 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
         <span className="ss-tag">{chip.categorie}</span>
       </div>
       <div className="char-equip-item-mod-base">{chip.effet}</div>
-      {chip.cooldown && <div className="char-equip-item-mod-base">Cooldown: {chip.cooldown}t</div>}
+      {chip.categorie === 'active' && chip.cooldown && <div className="char-equip-item-mod-base">Cooldown: {chip.cooldown}t</div>}
     </div>
   )
 
