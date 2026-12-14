@@ -13,6 +13,9 @@ import {searchPlugin} from '@payloadcms/plugin-search'
 import {extractLorePlainText} from './lib/loreSearch'
 
 import {Users} from './collections/Users'
+import {EnemySpecializations} from './collections/EnemySpecializations'
+import {EnemyProfiles} from './collections/EnemyProfiles'
+import {Enemies} from './collections/Enemies'
 import {Media} from './collections/Media'
 import {LoreArticles} from './collections/LoreArticles'
 import {Characters} from './collections/Characters'
@@ -57,7 +60,7 @@ export default buildConfig({
             baseDir: path.resolve(dirname),
         },
     },
-    collections: [Users, Media, LoreArticles, Groups, Ships, ShipModels, ShipSaleModels, ShipWeapons, ShipModules, ShipConsumables, VehicleVariants, VehicleSaleModels, Vehicles, Weapons, Armors, ArmorSets, Characters, CharacterWorkspaces, Formations, SpecialRoles, Mods, AtelierModifications, CustomEquipment, Consumables, Chips, Factions, FactionRewardTiers, SessionRewards, ShopTransactions, ShopPolicyPresets, ContactMessages],
+    collections: [Users, EnemySpecializations, EnemyProfiles, Enemies, Media, LoreArticles, Groups, Ships, ShipModels, ShipSaleModels, ShipWeapons, ShipModules, ShipConsumables, VehicleVariants, VehicleSaleModels, Vehicles, Weapons, Armors, ArmorSets, Characters, CharacterWorkspaces, Formations, SpecialRoles, Mods, AtelierModifications, CustomEquipment, Consumables, Chips, Factions, FactionRewardTiers, SessionRewards, ShopTransactions, ShopPolicyPresets, ContactMessages],
     editor: lexicalEditor({
         features: ({ defaultFeatures }) => [
             ...defaultFeatures,

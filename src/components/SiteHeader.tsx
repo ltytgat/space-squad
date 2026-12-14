@@ -21,7 +21,14 @@ type ActivePage =
   | 'vehicles'
   | 'shop'
   | 'squad'
+  | 'enemies'
   | undefined
+
+type HeaderCharacter = {
+  id: number
+  nom?: string | null
+  vaisseau?: number | { id: number } | null
+}
 
 export async function SiteHeader({ activePage }: { activePage?: ActivePage }) {
   const headers = await getHeaders()
@@ -32,14 +39,14 @@ export async function SiteHeader({ activePage }: { activePage?: ActivePage }) {
   const isAdmin = user && (user as { role?: string }).role === 'admin'
   const activeMode = user ? await getActiveMode(user) : 'player'
   const isAdminView = Boolean(isAdmin || activeMode === 'mj')
-  const canSwitchMode = Boolean(user && user.role === 'player' && (user as any).isMJ === true)
+  const canSwitchMode = Boolean(user && user.role === 'player' && user.isMJ === true)
 
-  let character: any = null
+  let character: HeaderCharacter | null = null
   let characterId: string | number | null = null
   let ships: { id: number; nom: string }[] = []
   let activeShipId: string | number | null = null
   if (user && !isAdminView) {
-    character = await getActiveCharacter(payload, user)
+    character = await getActiveCharacter(payload, user) as HeaderCharacter | null
     if (character) {
       characterId = character.id
       activeShipId = typeof character.vaisseau === 'object' && character.vaisseau
@@ -153,6 +160,11 @@ export async function SiteHeader({ activePage }: { activePage?: ActivePage }) {
           {user && !isAdmin && (
             <Link href="/escouade" className={`ss-nav-link${activePage === 'squad' ? ' ss-nav-link-active' : ''}`}>
               {activeMode === 'mj' ? 'Mes escouades' : 'Mon escouade'}
+            </Link>
+          )}
+          {user && activeMode === 'mj' && (
+            <Link href="/mj/ennemis" className={`ss-nav-link${activePage === 'enemies' ? ' ss-nav-link-active' : ''}`}>
+              Ennemis
             </Link>
           )}
           {user && characterId && (

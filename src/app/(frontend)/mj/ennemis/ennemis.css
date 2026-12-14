@@ -1,0 +1,357 @@
+.enemy-root {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+}
+
+.enemy-layout {
+  flex: 1;
+  padding-top: 64px;
+}
+
+.enemy-page-heading {
+  padding-block: 2rem 1.75rem;
+  background: var(--ss-bg-alt);
+  border-bottom: 1px solid var(--ss-border);
+}
+
+.enemy-page-heading h1 {
+  color: var(--ss-text);
+  font-family: var(--ss-font-display);
+  font-size: clamp(1.5rem, 4vw, 2.25rem);
+  letter-spacing: .05em;
+}
+
+.enemy-page-heading p {
+  margin-top: .5rem;
+  color: var(--ss-text-muted);
+}
+
+.enemy-breadcrumb {
+  display: flex;
+  gap: .5rem;
+  margin-bottom: 1rem;
+  color: var(--ss-text-muted);
+  font-size: .8rem;
+}
+
+.enemy-breadcrumb a {
+  color: inherit;
+  text-decoration: none;
+}
+
+.enemy-page-content {
+  display: flex;
+  flex-direction: column;
+  gap: 1.5rem;
+  padding-block: 2rem 4rem;
+}
+
+.enemy-generator-panel,
+.enemy-card,
+.enemy-empty-state {
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-bg-card);
+}
+
+.enemy-generator-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  padding: 1.5rem;
+}
+
+.enemy-generator-panel h2,
+.enemy-list-heading h2 {
+  color: var(--ss-text);
+  font-family: var(--ss-font-display);
+  font-size: 1.1rem;
+}
+
+.enemy-generator-panel p,
+.enemy-list-heading p,
+.enemy-empty-hint {
+  margin-top: .35rem;
+  color: var(--ss-text-muted);
+  font-size: .9rem;
+}
+
+.enemy-generator-form,
+.enemy-form-grid,
+.enemy-attributes-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: .9rem;
+  align-items: end;
+}
+
+.enemy-generator-form label,
+.enemy-form-grid label,
+.enemy-attributes-grid label,
+.enemy-editor-fieldset label,
+.enemy-notes-label {
+  display: flex;
+  flex-direction: column;
+  gap: .35rem;
+  color: var(--ss-text-muted);
+  font-size: .82rem;
+}
+
+.enemy-generator-form input,
+.enemy-generator-form select,
+.enemy-form-grid input,
+.enemy-form-grid select,
+.enemy-attributes-grid input,
+.enemy-editor-fieldset input,
+.enemy-notes-label textarea {
+  width: 100%;
+  min-height: 2.5rem;
+  padding: .55rem .65rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-bg);
+  color: var(--ss-text);
+}
+
+.enemy-generator-form button {
+  min-height: 2.5rem;
+}
+
+.enemy-feedback {
+  padding: .8rem 1rem;
+  border: 1px solid var(--ss-cyan);
+  border-radius: var(--ss-radius);
+  color: var(--ss-text);
+  background: var(--ss-bg-card);
+}
+
+.enemy-feedback.is-error {
+  border-color: #d66;
+  color: #ffb1b1;
+}
+
+.enemy-list-section {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.enemy-list-heading {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+}
+
+.enemy-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  gap: 1rem;
+  align-items: start;
+}
+
+.enemy-card {
+  min-width: 0;
+  padding: 1.1rem;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+.enemy-card.is-hidden {
+  opacity: .78;
+}
+
+.enemy-card-header,
+.enemy-weapon-heading,
+.enemy-list-heading {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem;
+}
+
+.enemy-card-header h3 {
+  color: var(--ss-text);
+  font-family: var(--ss-font-display);
+  font-size: 1.05rem;
+}
+
+.enemy-card-header p {
+  margin-top: .3rem;
+  color: var(--ss-text-muted);
+  font-size: .8rem;
+}
+
+.enemy-hidden-badge {
+  padding: .25rem .55rem;
+  border-radius: 999px;
+  color: var(--ss-text-muted);
+  background: var(--ss-bg-alt);
+  font-size: .75rem;
+}
+
+.enemy-compact-stats {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: .4rem;
+}
+
+.enemy-compact-stats div {
+  padding: .55rem .35rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  text-align: center;
+}
+
+.enemy-compact-stats dt {
+  color: var(--ss-text-muted);
+  font-size: .68rem;
+}
+
+.enemy-compact-stats dd {
+  margin-top: .25rem;
+  color: var(--ss-text);
+  font-weight: 700;
+}
+
+.enemy-dodge-values {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: .15rem .3rem;
+  font-size: .72rem;
+}
+
+.enemy-weapons-list {
+  display: flex;
+  flex-direction: column;
+  gap: .7rem;
+}
+
+.enemy-weapon {
+  padding: .8rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-bg);
+}
+
+.enemy-weapon-heading strong {
+  overflow: hidden;
+  color: var(--ss-text);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.enemy-weapon-heading span,
+.enemy-weapon-values {
+  color: var(--ss-text-muted);
+  font-size: .75rem;
+}
+
+.enemy-weapon-values {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem .8rem;
+  margin-top: .45rem;
+}
+
+.enemy-weapon-actions,
+.enemy-card-actions,
+.enemy-editor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .4rem;
+  margin-top: .7rem;
+}
+
+.enemy-weapon-actions button,
+.enemy-card-actions button {
+  min-height: 2rem;
+  padding: .35rem .55rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-bg-alt);
+  color: var(--ss-text);
+  font-size: .75rem;
+  cursor: pointer;
+}
+
+.enemy-weapon-actions button:disabled,
+.enemy-card-actions button:disabled,
+.enemy-editor-actions button:disabled {
+  opacity: .5;
+  cursor: not-allowed;
+}
+
+.enemy-card-actions button.is-danger {
+  border-color: #a44;
+  color: #ffb1b1;
+}
+
+.enemy-weapon-actions .enemy-roll20-copy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.2rem;
+  padding: .2rem;
+}
+
+.enemy-roll20-copy img {
+  object-fit: contain;
+}
+
+.enemy-no-weapons,
+.enemy-empty-state {
+  color: var(--ss-text-muted);
+}
+
+.enemy-empty-state {
+  padding: 2rem;
+  text-align: center;
+}
+
+.enemy-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding-top: 1rem;
+  border-top: 1px solid var(--ss-border);
+}
+
+.enemy-editor h4 {
+  color: var(--ss-text);
+  font-family: var(--ss-font-display);
+}
+
+.enemy-attributes-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.enemy-editor-fieldset {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: .7rem;
+  padding: .8rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+}
+
+.enemy-editor-fieldset legend {
+  padding-inline: .35rem;
+  color: var(--ss-text);
+  font-size: .85rem;
+}
+
+.enemy-notes-label textarea {
+  resize: vertical;
+}
+
+@media (max-width: 600px) {
+  .enemy-compact-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .enemy-attributes-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

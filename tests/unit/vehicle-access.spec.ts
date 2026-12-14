@@ -1,10 +1,16 @@
 import { describe, expect, it, vi } from 'vitest'
 import { getVehicleAccess, vehicleReadAccess } from '@/lib/vehicleAccess'
 
+vi.mock('next/headers.js', () => ({
+  cookies: async () => ({ get: () => undefined, set: vi.fn(), delete: vi.fn() }),
+}))
+
+type VehicleFindArgs = { where: Record<string, unknown> }
+
 describe('vehicle squad access', () => {
   it('limits collection reads to the viewer and their squad owners', async () => {
     const payload = {
-      find: vi.fn(async ({ where }: any) => where.user
+      find: vi.fn(async ({ where }: VehicleFindArgs) => where.user
         ? { docs: [{ id: 10, groupe: 4 }] }
         : { docs: [{ id: 10 }, { id: 11 }, { id: 12 }] }),
     }
@@ -16,14 +22,14 @@ describe('vehicle squad access', () => {
     const viewer = { id: 11, groupe: 4 }
     const payload = {
       findByID: vi.fn(async () => ({ id: 30, proprietaire: 10 })),
-      find: vi.fn(async ({ where }: any) => where.user
+      find: vi.fn(async ({ where }: VehicleFindArgs) => where.user
         ? { docs: [viewer] }
         : { docs: [{ id: 10 }, { id: 11 }, { id: 12 }] }),
     }
     const memberAccess = await getVehicleAccess(payload, { id: 2 }, 30)
     expect(memberAccess).toMatchObject({ canRead: true, canEdit: false, isOwner: false })
 
-    payload.find.mockImplementation(async ({ where }: any) => where.user
+    payload.find.mockImplementation(async ({ where }: VehicleFindArgs) => where.user
       ? { docs: [{ id: 10, groupe: 4 }] }
       : { docs: [{ id: 10 }, { id: 11 }] })
     const ownerAccess = await getVehicleAccess(payload, { id: 3 }, 30)
@@ -33,7 +39,7 @@ describe('vehicle squad access', () => {
   it('denies a character outside the owner’s squad', async () => {
     const payload = {
       findByID: vi.fn(async () => ({ id: 30, proprietaire: 10 })),
-      find: vi.fn(async ({ where }: any) => where.user
+      find: vi.fn(async ({ where }: VehicleFindArgs) => where.user
         ? { docs: [{ id: 20, groupe: 9 }] }
         : { docs: [{ id: 20 }, { id: 21 }] }),
     }

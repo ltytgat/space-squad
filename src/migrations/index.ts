@@ -46,9 +46,12 @@ import * as migration_20261102_120000_add_special_skill_modifier from './2026110
 import * as migration_20261102_140000_atelier_custom_sale_model_names from './20261102_140000_atelier_custom_sale_model_names';
 import * as migration_20261102_150000_character_notes from './20261102_150000_character_notes';
 import * as migration_20261103_100000_shop_policy_presets from './20261103_100000_shop_policy_presets';
-
 import * as migration_20261107_120000_character_type from './20261107_120000_character_type';
 import * as migration_20261116_120000_grenadier from './20261116_120000_grenadier';
+import * as migration_20261117_180000_atelier_dice_keep_add from './20261117_180000_atelier_dice_keep_add';
+import * as migration_20261209_094505_enemy_generator from './20261209_094505_enemy_generator';
+import * as migration_20261209_113800_enemy_profile_shield_from_armor from './20261209_113800_enemy_profile_shield_from_armor';
+import * as migration_20261214_130748_enemy_weapon_filter_local_ammo from './20261214_130748_enemy_weapon_filter_local_ammo';
 
 export const migrations = [
   {
@@ -259,7 +262,7 @@ export const migrations = [
   {
     up: migration_20261028_182034.up,
     down: migration_20261028_182034.down,
-    name: '20261028_182034'
+    name: '20261028_182034',
   },
   {
     up: migration_20261029_000001_remove_ship_model_name_unique.up,
@@ -300,5 +303,25 @@ export const migrations = [
     up: migration_20261116_120000_grenadier.up,
     down: migration_20261116_120000_grenadier.down,
     name: '20261116_120000_grenadier',
+  },
+  {
+    up: migration_20261117_180000_atelier_dice_keep_add.up,
+    down: migration_20261117_180000_atelier_dice_keep_add.down,
+    name: '20261117_180000_atelier_dice_keep_add',
+  },
+  {
+    up: migration_20261209_094505_enemy_generator.up,
+    down: migration_20261209_094505_enemy_generator.down,
+    name: '20261209_094505_enemy_generator',
+  },
+  {
+    up: migration_20261209_113800_enemy_profile_shield_from_armor.up,
+    down: migration_20261209_113800_enemy_profile_shield_from_armor.down,
+    name: '20261209_113800_enemy_profile_shield_from_armor',
+  },
+  {
+    up: migration_20261214_130748_enemy_weapon_filter_local_ammo.up,
+    down: migration_20261214_130748_enemy_weapon_filter_local_ammo.down,
+    name: '20261214_130748_enemy_weapon_filter_local_ammo'
   },
 ];

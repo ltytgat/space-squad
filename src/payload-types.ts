@@ -68,6 +68,9 @@ export interface Config {
   blocks: {};
   collections: {
     users: User;
+    'enemy-specializations': EnemySpecialization;
+    'enemy-profiles': EnemyProfile;
+    enemies: Enemy;
     media: Media;
     'lore-articles': LoreArticle;
     groups: Group;
@@ -111,6 +114,9 @@ export interface Config {
   };
   collectionsSelect: {
     users: UsersSelect<false> | UsersSelect<true>;
+    'enemy-specializations': EnemySpecializationsSelect<false> | EnemySpecializationsSelect<true>;
+    'enemy-profiles': EnemyProfilesSelect<false> | EnemyProfilesSelect<true>;
+    enemies: EnemiesSelect<false> | EnemiesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'lore-articles': LoreArticlesSelect<false> | LoreArticlesSelect<true>;
     groups: GroupsSelect<false> | GroupsSelect<true>;
@@ -216,6 +222,109 @@ export interface User {
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enemy-specializations".
+ */
+export interface EnemySpecialization {
+  id: number;
+  nom: string;
+  /**
+   * Ordonnez les six caractéristiques, de la plus prioritaire à la moins prioritaire.
+   */
+  prioriteCaracteristiques: {
+    caracteristique: 'force' | 'habilite' | 'connaissances' | 'culture' | 'anticipation' | 'perception';
+    id?: string | null;
+  }[];
+  /**
+   * La liste est parcourue dans cet ordre; elle départage les compétences de même niveau.
+   */
+  prioriteCompetences: {
+    competence:
+      | 'Chasseur'
+      | 'Bombardier'
+      | 'Poids Lourds'
+      | 'Transport de Troupes'
+      | 'Canonnier'
+      | 'Médecine de terrain'
+      | 'Concentration'
+      | 'Mécanicien'
+      | 'Stabilisation'
+      | 'Assaut'
+      | 'Sniper'
+      | 'Shotgun'
+      | 'Grenadier'
+      | 'Combat rapproché'
+      | 'Analyse'
+      | 'Réactivité'
+      | 'Furtivité'
+      | 'Diplomate'
+      | 'Culture';
+    id?: string | null;
+  }[];
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enemy-profiles".
+ */
+export interface EnemyProfile {
+  id: number;
+  nom: string;
+  /**
+   * Libellé descriptif affiché avec le profil et l’ennemi; il ne modifie pas les règles de génération.
+   */
+  type: string;
+  specialisation: number | EnemySpecialization;
+  actif?: boolean | null;
+  especesAutorisees: ('Humain' | 'Strani' | 'Vada')[];
+  /**
+   * Chaque plage va de 1 à 10. Les listes peuvent rester vides pour ne fournir aucun objet.
+   */
+  equipementParRang?:
+    | {
+        rangMin: number;
+        rangMax: number;
+        categoriesArmes?: ('fusil-assaut' | 'shotgun' | 'sniper' | 'pistolet' | 'melee' | 'lourde')[] | null;
+        typesDegats?: ('cinetique' | 'thermique' | 'plasma')[] | null;
+        /**
+         * Le bouclier est calculé à partir des pièces de l’ensemble équipé.
+         */
+        ensemblesArmure?: (number | ArmorSet)[] | null;
+        id?: string | null;
+      }[]
+    | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "armor-sets".
+ */
+export interface ArmorSet {
+  id: number;
+  /**
+   * Rang unique de ce set, utilisé comme récompense de promotion (1 à 10).
+   */
+  rang?: number | null;
+  nom: string;
+  /**
+   * Bonus appliqué lorsque le set est complet.
+   */
+  bonus: string;
+  image?: (number | null) | Media;
+  /**
+   * Liste des pièces d'armure appartenant à ce set.
+   */
+  pieces?: {
+    docs?: (number | Armor)[];
+    hasNextPage?: boolean;
+    totalDocs?: number;
+  };
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
  * via the `definition` "media".
  */
 export interface Media {
@@ -232,6 +341,210 @@ export interface Media {
   height?: number | null;
   focalX?: number | null;
   focalY?: number | null;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "armors".
+ */
+export interface Armor {
+  id: number;
+  nom: string;
+  categorie: 'tete' | 'torse' | 'bras' | 'jambes' | 'backpack';
+  valeurArmurePhysique?: number | null;
+  valeurBouclier?: number | null;
+  valeurRupture?: number | null;
+  /**
+   * Si vide, égal à l'armure physique.
+   */
+  poids?: number | null;
+  /**
+   * Champ texte pour les modificateurs divers.
+   */
+  modificateur?: string | null;
+  /**
+   * Rang minimal pour acheter cette armure. Laisser vide pour la rendre disponible à tous les rangs.
+   */
+  rang?: number | null;
+  prix?: number | null;
+  /**
+   * Capacité de stockage (uniquement pour les back-packs).
+   */
+  stockage?: number | null;
+  image?: (number | null) | Media;
+  /**
+   * Set auquel appartient cette pièce d'armure.
+   */
+  set?: (number | null) | ArmorSet;
+  /**
+   * ATTENTION : Ce champ est conservé pour la compatibilité mais les mods doivent être gérés au niveau du personnage.
+   */
+  mods?: (number | Mod)[] | null;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "mods".
+ */
+export interface Mod {
+  id: number;
+  nom: string;
+  categoriePrincipale: 'armes' | 'armures';
+  /**
+   * Pour une arme, le prix est un pourcentage du prix de l'arme (ex: 0.10 pour 10%). Pour une armure, c'est un prix fixe.
+   */
+  prix?: number | null;
+  sousCategorieArme?: ('toutes' | 'fusils-pistolets' | 'shotgun' | 'snipers' | 'melee') | null;
+  sousCategorieArmure?: ('toutes' | 'tete' | 'torse' | 'bras' | 'jambes' | 'backpack') | null;
+  effet: string;
+  modificateurs?:
+    | {
+        cible:
+          | 'stat_force'
+          | 'stat_habilite'
+          | 'stat_connaissances'
+          | 'stat_culture'
+          | 'stat_anticipation'
+          | 'stat_perception'
+          | 'armure_physique'
+          | 'armure_bouclier'
+          | 'armure_rupture'
+          | 'degats_flat'
+          | 'degats_mod_fo_x1'
+          | 'degats_mod_pe_x1'
+          | 'portee_courte'
+          | 'portee_moyenne'
+          | 'mod_portee_courte'
+          | 'mod_portee_moyenne'
+          | 'chargeur'
+          | 'chargeur_pct'
+          | 'poids'
+          | 'refroidissement_pct'
+          | 'indicator_surcharge'
+          | 'indicator_projectiles'
+          | 'indicator_acide'
+          | 'indicator_tazer'
+          | 'indicator_gravite_faible'
+          | 'indicator_gravite_forte'
+          | 'indicator_lumiere'
+          | 'indicator_double_pistolet'
+          | 'epreuve_pilotage_leger'
+          | 'epreuve_pilotage_intermediaire'
+          | 'epreuve_pilotage_lourd'
+          | 'epreuve_pilotage_blinde'
+          | 'epreuve_tir_pilote'
+          | 'epreuve_tir_tourelle'
+          | 'epreuve_tir_vehicule'
+          | 'epreuve_reparation'
+          | 'epreuve_negocier'
+          | 'epreuve_analyse'
+          | 'epreuve_culture'
+          | 'epreuve_discretion'
+          | 'epreuve_initiative'
+          | 'epreuve_tir_assaut'
+          | 'epreuve_tir_sniper'
+          | 'epreuve_tir_shotgun'
+          | 'epreuve_lancer_grenade'
+          | 'epreuve_cac'
+          | 'epreuve_soins';
+        valeur: number;
+        id?: string | null;
+      }[]
+    | null;
+  /**
+   * Ajoute des emplacements de consommables spécifiques quand ce mod est équipé.
+   */
+  bonusConsommables?:
+    | {
+        categorie: 'soins' | 'munitions' | 'grenades' | 'tactique' | 'outils';
+        /**
+         * Nombre d'emplacements entiers (taille 2) ajoutés.
+         */
+        quantite: number;
+        id?: string | null;
+      }[]
+    | null;
+  image?: (number | null) | Media;
+  updatedAt: string;
+  createdAt: string;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enemies".
+ */
+export interface Enemy {
+  id: number;
+  owner: number | User;
+  nom: string;
+  profilNom: string;
+  type: string;
+  specialisation: string;
+  rang: number;
+  origine: 'Humain' | 'Strani' | 'Vada';
+  pbMaximum: number;
+  pointsDeRang: number;
+  pointsDeCompetence: number;
+  bonusPointsDeBlessures: number;
+  force: number;
+  habilite: number;
+  connaissances: number;
+  culture: number;
+  anticipation: number;
+  perception: number;
+  competences?:
+    | {
+        competence:
+          | 'Chasseur'
+          | 'Bombardier'
+          | 'Poids Lourds'
+          | 'Transport de Troupes'
+          | 'Canonnier'
+          | 'Médecine de terrain'
+          | 'Concentration'
+          | 'Mécanicien'
+          | 'Stabilisation'
+          | 'Assaut'
+          | 'Sniper'
+          | 'Shotgun'
+          | 'Grenadier'
+          | 'Combat rapproché'
+          | 'Analyse'
+          | 'Réactivité'
+          | 'Furtivité'
+          | 'Diplomate'
+          | 'Culture';
+        valeur: number;
+        id?: string | null;
+      }[]
+    | null;
+  equipement:
+    | {
+        [k: string]: unknown;
+      }
+    | unknown[]
+    | string
+    | number
+    | boolean
+    | null;
+  armes?:
+    | {
+        emplacement: 'principale';
+        snapshot:
+          | {
+              [k: string]: unknown;
+            }
+          | unknown[]
+          | string
+          | number
+          | boolean
+          | null;
+        id?: string | null;
+      }[]
+    | null;
+  notes?: string | null;
+  masque?: boolean | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * Articles encyclopédiques de l'univers Space Squad.
@@ -774,159 +1087,6 @@ export interface CharacterWorkspace {
   expiresAt: string;
   requestWindowStartedAt: string;
   requestCount: number;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "armors".
- */
-export interface Armor {
-  id: number;
-  nom: string;
-  categorie: 'tete' | 'torse' | 'bras' | 'jambes' | 'backpack';
-  valeurArmurePhysique?: number | null;
-  valeurBouclier?: number | null;
-  valeurRupture?: number | null;
-  /**
-   * Si vide, égal à l'armure physique.
-   */
-  poids?: number | null;
-  /**
-   * Champ texte pour les modificateurs divers.
-   */
-  modificateur?: string | null;
-  /**
-   * Rang minimal pour acheter cette armure. Laisser vide pour la rendre disponible à tous les rangs.
-   */
-  rang?: number | null;
-  prix?: number | null;
-  /**
-   * Capacité de stockage (uniquement pour les back-packs).
-   */
-  stockage?: number | null;
-  image?: (number | null) | Media;
-  /**
-   * Set auquel appartient cette pièce d'armure.
-   */
-  set?: (number | null) | ArmorSet;
-  /**
-   * ATTENTION : Ce champ est conservé pour la compatibilité mais les mods doivent être gérés au niveau du personnage.
-   */
-  mods?: (number | Mod)[] | null;
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "armor-sets".
- */
-export interface ArmorSet {
-  id: number;
-  /**
-   * Rang unique de ce set, utilisé comme récompense de promotion (1 à 10).
-   */
-  rang?: number | null;
-  nom: string;
-  /**
-   * Bonus appliqué lorsque le set est complet.
-   */
-  bonus: string;
-  image?: (number | null) | Media;
-  /**
-   * Liste des pièces d'armure appartenant à ce set.
-   */
-  pieces?: {
-    docs?: (number | Armor)[];
-    hasNextPage?: boolean;
-    totalDocs?: number;
-  };
-  updatedAt: string;
-  createdAt: string;
-}
-/**
- * This interface was referenced by `Config`'s JSON-Schema
- * via the `definition` "mods".
- */
-export interface Mod {
-  id: number;
-  nom: string;
-  categoriePrincipale: 'armes' | 'armures';
-  /**
-   * Pour une arme, le prix est un pourcentage du prix de l'arme (ex: 0.10 pour 10%). Pour une armure, c'est un prix fixe.
-   */
-  prix?: number | null;
-  sousCategorieArme?: ('toutes' | 'fusils-pistolets' | 'shotgun' | 'snipers' | 'melee') | null;
-  sousCategorieArmure?: ('toutes' | 'tete' | 'torse' | 'bras' | 'jambes' | 'backpack') | null;
-  effet: string;
-  modificateurs?:
-    | {
-        cible:
-          | 'stat_force'
-          | 'stat_habilite'
-          | 'stat_connaissances'
-          | 'stat_culture'
-          | 'stat_anticipation'
-          | 'stat_perception'
-          | 'armure_physique'
-          | 'armure_bouclier'
-          | 'armure_rupture'
-          | 'degats_flat'
-          | 'degats_mod_fo_x1'
-          | 'degats_mod_pe_x1'
-          | 'portee_courte'
-          | 'portee_moyenne'
-          | 'mod_portee_courte'
-          | 'mod_portee_moyenne'
-          | 'chargeur'
-          | 'chargeur_pct'
-          | 'poids'
-          | 'refroidissement_pct'
-          | 'indicator_surcharge'
-          | 'indicator_projectiles'
-          | 'indicator_acide'
-          | 'indicator_tazer'
-          | 'indicator_gravite_faible'
-          | 'indicator_gravite_forte'
-          | 'indicator_lumiere'
-          | 'indicator_double_pistolet'
-          | 'epreuve_pilotage_leger'
-          | 'epreuve_pilotage_intermediaire'
-          | 'epreuve_pilotage_lourd'
-          | 'epreuve_pilotage_blinde'
-          | 'epreuve_tir_pilote'
-          | 'epreuve_tir_tourelle'
-          | 'epreuve_tir_vehicule'
-          | 'epreuve_reparation'
-          | 'epreuve_negocier'
-          | 'epreuve_analyse'
-          | 'epreuve_culture'
-          | 'epreuve_discretion'
-          | 'epreuve_initiative'
-          | 'epreuve_tir_assaut'
-          | 'epreuve_tir_sniper'
-          | 'epreuve_tir_shotgun'
-          | 'epreuve_lancer_grenade'
-          | 'epreuve_cac'
-          | 'epreuve_soins';
-        valeur: number;
-        id?: string | null;
-      }[]
-    | null;
-  /**
-   * Ajoute des emplacements de consommables spécifiques quand ce mod est équipé.
-   */
-  bonusConsommables?:
-    | {
-        categorie: 'soins' | 'munitions' | 'grenades' | 'tactique' | 'outils';
-        /**
-         * Nombre d'emplacements entiers (taille 2) ajoutés.
-         */
-        quantite: number;
-        id?: string | null;
-      }[]
-    | null;
-  image?: (number | null) | Media;
   updatedAt: string;
   createdAt: string;
 }
@@ -1608,6 +1768,18 @@ export interface PayloadLockedDocument {
         value: number | User;
       } | null)
     | ({
+        relationTo: 'enemy-specializations';
+        value: number | EnemySpecialization;
+      } | null)
+    | ({
+        relationTo: 'enemy-profiles';
+        value: number | EnemyProfile;
+      } | null)
+    | ({
+        relationTo: 'enemies';
+        value: number | Enemy;
+      } | null)
+    | ({
         relationTo: 'media';
         value: number | Media;
       } | null)
@@ -1796,6 +1968,92 @@ export interface UsersSelect<T extends boolean = true> {
         createdAt?: T;
         expiresAt?: T;
       };
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enemy-specializations_select".
+ */
+export interface EnemySpecializationsSelect<T extends boolean = true> {
+  nom?: T;
+  prioriteCaracteristiques?:
+    | T
+    | {
+        caracteristique?: T;
+        id?: T;
+      };
+  prioriteCompetences?:
+    | T
+    | {
+        competence?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enemy-profiles_select".
+ */
+export interface EnemyProfilesSelect<T extends boolean = true> {
+  nom?: T;
+  type?: T;
+  specialisation?: T;
+  actif?: T;
+  especesAutorisees?: T;
+  equipementParRang?:
+    | T
+    | {
+        rangMin?: T;
+        rangMax?: T;
+        categoriesArmes?: T;
+        typesDegats?: T;
+        ensemblesArmure?: T;
+        id?: T;
+      };
+  updatedAt?: T;
+  createdAt?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "enemies_select".
+ */
+export interface EnemiesSelect<T extends boolean = true> {
+  owner?: T;
+  nom?: T;
+  profilNom?: T;
+  type?: T;
+  specialisation?: T;
+  rang?: T;
+  origine?: T;
+  pbMaximum?: T;
+  pointsDeRang?: T;
+  pointsDeCompetence?: T;
+  bonusPointsDeBlessures?: T;
+  force?: T;
+  habilite?: T;
+  connaissances?: T;
+  culture?: T;
+  anticipation?: T;
+  perception?: T;
+  competences?:
+    | T
+    | {
+        competence?: T;
+        valeur?: T;
+        id?: T;
+      };
+  equipement?: T;
+  armes?:
+    | T
+    | {
+        emplacement?: T;
+        snapshot?: T;
+        id?: T;
+      };
+  notes?: T;
+  masque?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

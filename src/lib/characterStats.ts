@@ -313,6 +313,7 @@ export function calculateStats(character: any) {
     character.armureBras,
     character.armureJambes,
     character.armureBackpack,
+    ...(Array.isArray(character.armuresSupplementaires) ? character.armuresSupplementaires : []),
   ]
 
   let totalPhysique = 0
@@ -378,12 +379,14 @@ export function calculateStats(character: any) {
     addBonus('habilite', -2, 'Origine : Vada')
   }
 
-  const weapons = [
+  const weaponSlots = [
     asWeapon(character.armePrincipale),
     asWeapon(character.armeSecondaire),
     asWeapon(character.armeLourde),
     asWeapon(character.armeDeMelee),
-  ].filter(Boolean) as Weapon[]
+    ...(Array.isArray(character.armesSupplementaires) ? character.armesSupplementaires.map(asWeapon) : []),
+  ]
+  const weapons = weaponSlots.filter(Boolean) as Weapon[]
 
   const totalWeaponWeight = weapons.reduce((acc, w) => acc + (w.poids ?? 0), 0)
   
@@ -392,6 +395,7 @@ export function calculateStats(character: any) {
     ...asMods(character.armeSecondaire),
     ...asMods(character.armeLourde),
     ...asMods(character.armeDeMelee),
+    ...(Array.isArray(character.armesSupplementaires) ? character.armesSupplementaires.flatMap(asMods) : []),
   ]
   const structuredWeaponMods = getStructuredMods(weaponMods)
   const reductionPoidsArmes = structuredWeaponMods['poids'] || 0

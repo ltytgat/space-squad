@@ -11,6 +11,10 @@ vi.mock('@/app/(frontend)/ship/actions', () => ({
   updateShipTurretWeaponState: vi.fn(), updateShipWeaponState: vi.fn(), logShipAmmoState: vi.fn(),
 }))
 
+vi.mock('next/navigation', () => ({
+  useRouter: () => ({ push: vi.fn(), replace: vi.fn(), refresh: vi.fn(), back: vi.fn() }),
+}))
+
 beforeAll(() => {
   HTMLDialogElement.prototype.showModal = function () { this.open = true }
   HTMLDialogElement.prototype.close = function () { this.open = false }

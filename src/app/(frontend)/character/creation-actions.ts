@@ -7,11 +7,11 @@ import { getPayload } from 'payload'
 import { sql } from '@payloadcms/db-postgres'
 import config from '@/payload.config'
 import { isCharacterCreationComplete } from '@/lib/characterCreation'
+import { rollAbilitySet as rollCreationAbilitySet, rollInitialSkillPoints, type AbilityRoll } from '@/lib/characterCreationRolls'
 import { consumeWorkspaceRequest, getWorkspaceFromCookie } from '@/lib/temporaryCharacterWorkspace'
 import { isMJMode } from '@/lib/activeMode'
 
 type CreationStep = 'caracteristiques' | 'espece' | 'equipement' | 'identite' | 'termine'
-type AbilityRoll = { dice: number[]; kept: number[]; discarded: number; total: number }
 type CharacterRolls = {
   caracteristiques?: AbilityRoll[]
   competences?: { dice: number[]; total: number }
@@ -42,27 +42,15 @@ function numericId(value: unknown): number | null {
   return Number.isSafeInteger(id) && id > 0 ? id : null
 }
 
-function randomDie(sides: number): number { return randomInt(sides) + 1 }
-
 function rollAbilitySet(): AbilityRoll[] {
-  for (let attempt = 0; attempt < 10_000; attempt++) {
-    const rolls = Array.from({ length: 6 }, () => {
-      const dice = Array.from({ length: 4 }, () => randomDie(6))
-      const order = [0, 1, 2, 3].sort((left, right) => dice[right] - dice[left] || left - right)
-      const kept = order.slice(0, 3)
-      const discarded = order[3]
-      return { dice, kept, discarded, total: kept.reduce((sum, index) => sum + dice[index], 0) }
-    })
-    if (rolls.reduce((sum, roll) => sum + roll.total, 0) >= 72) return rolls
-  }
-  fail('Impossible de générer un ensemble de caractéristiques valide. Réessayez.')
+  return rollCreationAbilitySet(undefined, fail)
 }
 
 function rollResources() {
-  const skillDice = [randomDie(4)]
-  const konisDice = Array.from({ length: 10 }, () => randomDie(1000))
+  const competences = rollInitialSkillPoints()
+  const konisDice = Array.from({ length: 10 }, () => randomInt(1000) + 1)
   return {
-    competences: { dice: skillDice, total: skillDice.reduce((sum, die) => sum + die, 0) },
+    competences,
     konis: { dice: konisDice, total: konisDice.reduce((sum, die) => sum + die, 0) },
   }
 }
