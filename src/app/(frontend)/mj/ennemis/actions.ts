@@ -6,12 +6,12 @@ import { sql } from '@payloadcms/db-postgres'
 import { getPayload } from 'payload'
 import type { PayloadRequest } from 'payload'
 import config from '@/payload.config'
-import type { Enemy, EnemyProfile, User } from '@/payload-types'
+import type { Enemy, EnemySpecialization, User } from '@/payload-types'
 import { isMJMode } from '@/lib/activeMode'
 import {
-  assertEnemyQuota,
   enemyBelongsToUser,
   MAX_ENEMIES_PER_MJ,
+  validateEnemyGenerationRequest,
   validateEnemyEdits,
   withEnemyQuotaReservation,
 } from '@/lib/enemyActionRules'
@@ -153,42 +153,77 @@ export async function listEnemyCards() {
   }
 }
 
-export async function generateEnemyCards(profileId: unknown, rank: unknown, quantity: unknown = 1) {
+export async function generateEnemyCards(options: unknown) {
   try {
     const { payload, user, userId } = await getMJSession()
-    const id = positiveId(profileId)
-    const enemyRank = Number(rank)
-    const amount = Number(quantity)
-    if (!id) throw new Error('Profil ennemi invalide.')
-    if (!Number.isSafeInteger(enemyRank) || enemyRank < 1 || enemyRank > 10) throw new Error('Le rang doit être un entier de 1 à 10.')
-    assertEnemyQuota(0, amount)
+    const request = validateEnemyGenerationRequest(options)
+    const {
+      type,
+      specialisationId,
+      rang: enemyRank,
+      rangMin: equipmentRankMin,
+      rangMax: equipmentRankMax,
+      categoriesArmes,
+      typesDegats,
+      quantite: amount,
+    } = request
+    const equipmentSelection = {
+      rangMin: equipmentRankMin,
+      rangMax: equipmentRankMax,
+      categoriesArmes,
+      typesDegats,
+    }
 
     const created = await withEnemyQuotaReservation(createQuotaAdapter(payload, user), userId, amount, async (transaction, currentCount) => {
-      const profile = await payload.findByID({
-        collection: 'enemy-profiles',
-        id,
-        depth: 3,
-        overrideAccess: true,
-        user,
-        req: transaction.req,
-      }).catch(() => null) as EnemyProfile | null
-      if (!profile || profile.actif !== true) throw new Error('Ce profil ennemi est introuvable ou inactif.')
-      const { docs: weaponCatalog } = await payload.find({
-        collection: 'weapons',
-        depth: 0,
-        limit: 1000,
-        pagination: false,
-        overrideAccess: true,
-        user,
-        req: transaction.req,
-      })
+      let specialization: EnemySpecialization | null = null
+      if (specialisationId) {
+        specialization = await payload.findByID({
+          collection: 'enemy-specializations',
+          id: specialisationId,
+          depth: 0,
+          overrideAccess: true,
+          user,
+          req: transaction.req,
+        }).catch(() => null) as EnemySpecialization | null
+        if (!specialization) throw new Error('La spécialité sélectionnée est introuvable.')
+      }
+      const [{ docs: weaponCatalog }, { docs: armorSetCatalog }] = await Promise.all([
+        payload.find({
+          collection: 'weapons',
+          depth: 0,
+          limit: 1000,
+          pagination: false,
+          overrideAccess: true,
+          user,
+          req: transaction.req,
+        }),
+        payload.find({
+          collection: 'armor-sets',
+          depth: 2,
+          limit: 1000,
+          pagination: false,
+          overrideAccess: true,
+          user,
+          req: transaction.req,
+        }),
+      ])
 
       const enemies: Enemy[] = []
       for (let index = 0; index < amount; index += 1) {
-        const snapshot = generateEnemySnapshot(profile, enemyRank, Math.random, weaponCatalog)
+        const snapshot = generateEnemySnapshot({
+          type,
+          specialisation: specialization,
+          rang: enemyRank,
+          equipement: equipmentSelection as {
+            rangMin: number
+            rangMax: number
+            categoriesArmes: string[]
+            typesDegats: string[]
+          },
+        }, Math.random, weaponCatalog, armorSetCatalog)
         const enemy = await payload.create({
           collection: 'enemies',
-          data: { ...snapshot, owner: userId, nom: `${snapshot.profilNom} ${currentCount + index + 1}` },
+          data: { ...snapshot, owner: userId, nom: `${snapshot.type} ${currentCount + index + 1}` },
           overrideAccess: true,
           user,
           req: transaction.req,

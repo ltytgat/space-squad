@@ -20,11 +20,10 @@ export default async function EnemiesPage() {
   if (!user) redirect('/login')
   if (!(await isMJMode(user))) redirect('/account')
 
-  const [profilesResult, enemiesResult, weaponsResult, armorSetsResult] = await Promise.all([
+  const [specializationsResult, enemiesResult, weaponsResult, armorSetsResult] = await Promise.all([
     payload.find({
-      collection: 'enemy-profiles',
-      where: { actif: { equals: true } },
-      depth: 1,
+      collection: 'enemy-specializations',
+      depth: 0,
       limit: 200,
       pagination: false,
       sort: 'nom',
@@ -45,13 +44,9 @@ export default async function EnemiesPage() {
     payload.find({ collection: 'armor-sets', depth: 2, limit: 500, pagination: false, sort: 'nom', overrideAccess: true, user }),
   ])
 
-  const profiles = profilesResult.docs.map((profile) => ({
-    id: Number(profile.id),
-    nom: profile.nom,
-    type: profile.type,
-    specialisation: profile.specialisation && typeof profile.specialisation === 'object'
-      ? profile.specialisation.nom
-      : 'Spécialité',
+  const specializations = specializationsResult.docs.map((specialization) => ({
+    id: Number(specialization.id),
+    nom: specialization.nom,
   }))
 
   const enemyCards = enemiesResult.docs.map((enemy) => {
@@ -84,7 +79,7 @@ export default async function EnemiesPage() {
         <main>
           <EnemiesClient
             enemyCards={enemyCards}
-            profiles={profiles}
+            specializations={specializations}
             skills={ENEMY_SKILLS.map(({ value }) => value)}
             species={[...ENEMY_SPECIES]}
             weapons={weaponsResult.docs as unknown as { id: number; nom: string; [key: string]: unknown }[]}

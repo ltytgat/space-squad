@@ -1,25 +1,29 @@
 import { COMPETENCES_BASE } from '@/collections/Characters'
 import { calculateStats } from '@/lib/characterStats'
 import { rollAbilitySet, rollInitialSkillPoints } from '@/lib/characterCreationRolls'
+import { weaponMinimumRank } from '@/lib/factionRewards'
 import {
   ENEMY_CHARACTERISTICS,
+  validateEnemyEquipmentSelection,
   validateEnemyCharacteristicPriority,
-  validateEnemyEquipmentRanges,
   validateEnemySkillPriority,
-  validateEnemySpecies,
 } from '@/lib/enemyProfileValidation'
 import { computeRank, RANK_THRESHOLDS } from '@/lib/rankSystem'
 import { ranksGainedFromPoints, rollRankUpRewards, type CharacterOrigin } from '@/lib/rankUpRewards'
 
 type DataRecord = Record<string, unknown>
 export type EnemySkill = (typeof COMPETENCES_BASE)[number]
-type EnemyProfile = {
-  id?: number | string
-  nom?: unknown
-  type?: unknown
-  specialisation?: unknown
-  especesAutorisees?: unknown
-  equipementParRang?: unknown
+export type EnemyEquipmentSelection = {
+  rangMin: number
+  rangMax: number
+  categoriesArmes: string[]
+  typesDegats: string[]
+}
+export type EnemyGenerationOptions = {
+  type: string
+  specialisation: unknown | null
+  rang: number
+  equipement: EnemyEquipmentSelection
 }
 
 export type EnemyWeaponSnapshot = {
@@ -136,42 +140,35 @@ export function allocateEnemySkillPoints(priority: EnemySkill[], startingPoints:
   }
 }
 
-function assertProfile(profile: EnemyProfile, rank: number): {
-  nom: string
+function assertGenerationOptions(options: EnemyGenerationOptions): {
   type: string
-  specialisation: DataRecord
-  species: CharacterOrigin[]
-  ranges: DataRecord[]
+  specialisation: DataRecord | null
+  rang: number
+  equipement: EnemyEquipmentSelection
 } {
-  if (!Number.isSafeInteger(rank) || rank < 1 || rank > RANK_THRESHOLDS.length) {
+  if (!Number.isSafeInteger(options.rang) || options.rang < 1 || options.rang > RANK_THRESHOLDS.length) {
     throw new Error('Le rang doit être un entier compris entre 1 et 10.')
   }
-  if (!validString(profile.nom) || !validString(profile.type)) throw new Error('Le profil doit avoir un nom et un type.')
+  if (!validString(options.type)) throw new Error('Le type de l’ennemi est obligatoire.')
 
-  const specialisation = asRecord(profile.specialisation)
-  if (!specialisation || !validString(specialisation.nom)) throw new Error('La spécialité du profil est introuvable.')
+  let specialisation: DataRecord | null = null
+  if (options.specialisation !== null && options.specialisation !== undefined) {
+    specialisation = asRecord(options.specialisation)
+    if (!specialisation || !validString(specialisation.nom)) throw new Error('La spécialité sélectionnée est introuvable.')
 
-  const characteristics = specialisation.prioriteCaracteristiques
-  const skillRows = specialisation.prioriteCompetences
-  const skillValidation = validateEnemySkillPriority(skillRows)
-  const characteristicValidation = validateEnemyCharacteristicPriority(characteristics)
-  if (characteristicValidation !== true) throw new Error(characteristicValidation)
-  if (skillValidation !== true) throw new Error(skillValidation)
+    const characteristicValidation = validateEnemyCharacteristicPriority(specialisation.prioriteCaracteristiques)
+    const skillValidation = validateEnemySkillPriority(specialisation.prioriteCompetences)
+    if (characteristicValidation !== true) throw new Error(characteristicValidation)
+    if (skillValidation !== true) throw new Error(skillValidation)
+  }
 
-  const species = profile.especesAutorisees
-  const speciesValidation = validateEnemySpecies(species)
-  if (speciesValidation !== true) throw new Error(speciesValidation)
-
-  const ranges = profile.equipementParRang ?? []
-  const rangesValidation = validateEnemyEquipmentRanges(ranges)
-  if (rangesValidation !== true) throw new Error(rangesValidation)
-
+  const equipmentValidation = validateEnemyEquipmentSelection(options.equipement)
+  if (equipmentValidation !== true) throw new Error(equipmentValidation)
   return {
-    nom: profile.nom,
-    type: profile.type,
+    type: options.type.trim(),
     specialisation,
-    species: species as CharacterOrigin[],
-    ranges: Array.isArray(ranges) ? ranges.map(asRecord).filter((range): range is DataRecord => range !== null) : [],
+    rang: options.rang,
+    equipement: options.equipement,
   }
 }
 
@@ -183,23 +180,30 @@ function initialWeaponSnapshot(weapon: DataRecord): EnemyWeaponSnapshot {
 }
 
 function selectEquipment(
-  ranges: DataRecord[],
-  rank: number,
+  selection: EnemyEquipmentSelection,
   weaponsCatalog: DataRecord[],
+  armorSetCatalog: DataRecord[],
   random: () => number,
 ): EnemySnapshot['equipement'] & { weapons: EnemyWeaponSnapshot[] } {
-  const rankRange = ranges.find((range) => Number(range.rangMin) <= rank && rank <= Number(range.rangMax))
-  if (!rankRange) return { ensembleArmure: null, piecesArmure: [], weapons: [] }
-
-  const categories = Array.isArray(rankRange.categoriesArmes) ? rankRange.categoriesArmes : []
-  const damageTypes = Array.isArray(rankRange.typesDegats) ? rankRange.typesDegats : []
   const eligibleWeapons = weaponsCatalog.filter((weapon) => {
+    const rank = weaponMinimumRank(weapon.nom)
     const weaponTypes = Array.isArray(weapon.type) ? weapon.type : [weapon.type]
-    return categories.includes(weapon.categorie)
-      && weaponTypes.some((type) => damageTypes.includes(type))
+    return rank !== null
+      && rank >= selection.rangMin
+      && rank <= selection.rangMax
+      && selection.categoriesArmes.includes(String(weapon.categorie))
+      && weaponTypes.some((type) => selection.typesDegats.includes(String(type)))
   })
   const primary = choose(eligibleWeapons, random)
-  const armorSet = choose(relationDocuments(rankRange.ensemblesArmure), random)
+  const eligibleArmorSets = armorSetCatalog.filter((armorSet) => {
+    const name = typeof armorSet.nom === 'string' ? armorSet.nom : ''
+    const rank = Number(armorSet.rang)
+    return name.toLocaleLowerCase('fr').includes('consortium')
+      && Number.isSafeInteger(rank)
+      && rank >= selection.rangMin
+      && rank <= selection.rangMax
+  })
+  const armorSet = choose(eligibleArmorSets, random)
   const setId = Number(armorSet?.id)
   const setReference = armorSet && Number.isSafeInteger(setId)
     ? { id: setId, nom: armorSet.nom, bonus: armorSet.bonus }
@@ -254,20 +258,23 @@ export function calculateEnemyStats(enemy: Pick<EnemySnapshot,
 }
 
 export function generateEnemySnapshot(
-  profile: EnemyProfile,
-  rank: number,
+  options: EnemyGenerationOptions,
   random: () => number = Math.random,
   weaponCatalog: unknown[] = [],
+  armorSetCatalog: unknown[] = [],
 ): EnemySnapshot {
-  const normalized = assertProfile(profile, rank)
-  const origin = choose(normalized.species, random)!
+  const normalized = assertGenerationOptions(options)
+  const origin: CharacterOrigin = 'Humain'
+  const rank = normalized.rang
   const pointsDeRang = RANK_THRESHOLDS[rank - 1]!
   const rankInfo = computeRank(pointsDeRang)
   if (rankInfo.level !== rank) throw new Error('Le rang demandé ne correspond pas au système de rang configuré.')
 
   const abilityRolls = rollAbilitySet((sides) => rollDie(sides, random))
   const sortedScores = abilityRolls.map(({ total }) => total).sort((left, right) => right - left)
-  const characteristicRows = normalized.specialisation.prioriteCaracteristiques as { caracteristique: AttributeKey }[]
+  const characteristicRows = normalized.specialisation
+    ? normalized.specialisation.prioriteCaracteristiques as { caracteristique: AttributeKey }[]
+    : ENEMY_CHARACTERISTICS.map(({ value }) => ({ caracteristique: value }))
   const attributes = Object.fromEntries(characteristicRows.map(({ caracteristique }, index) => [caracteristique, sortedScores[index]!])) as Record<AttributeKey, number>
 
   const initialSkillPoints = rollInitialSkillPoints((sides) => rollDie(sides, random)).total
@@ -275,16 +282,21 @@ export function generateEnemySnapshot(
   const rankRewards = promotions.length > 0
     ? rollRankUpRewards(promotions[0]!, promotions[promotions.length - 1]!, origin, random)
     : { bonusBlessures: 0, pointsDeCompetence: 0, promotions: [] }
-  const prioritySkills = (normalized.specialisation.prioriteCompetences as { competence: EnemySkill }[])
-    .map(({ competence }) => competence)
-  const allocation = allocateEnemySkillPoints(prioritySkills, initialSkillPoints + rankRewards.pointsDeCompetence)
+  const totalSkillPoints = initialSkillPoints + rankRewards.pointsDeCompetence
+  const allocation = normalized.specialisation
+    ? allocateEnemySkillPoints(
+      (normalized.specialisation.prioriteCompetences as { competence: EnemySkill }[]).map(({ competence }) => competence),
+      totalSkillPoints,
+    )
+    : { competences: [], pointsRestants: totalSkillPoints }
   const catalogWeapons = weaponCatalog.map(asRecord).filter((weapon): weapon is DataRecord => weapon !== null)
-  const equipment = selectEquipment(normalized.ranges, rank, catalogWeapons, random)
+  const catalogArmorSets = armorSetCatalog.map(asRecord).filter((armorSet): armorSet is DataRecord => armorSet !== null)
+  const equipment = selectEquipment(normalized.equipement, catalogWeapons, catalogArmorSets, random)
   const snapshot: EnemySnapshot = {
-    nom: normalized.nom,
-    profilNom: normalized.nom,
+    nom: normalized.type,
+    profilNom: normalized.type,
     type: normalized.type,
-    specialisation: String(normalized.specialisation.nom),
+    specialisation: normalized.specialisation ? String(normalized.specialisation.nom) : 'Aucune',
     rang: rank,
     origine: origin,
     pointsDeRang,

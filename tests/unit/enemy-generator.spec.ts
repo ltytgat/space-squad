@@ -16,14 +16,12 @@ const specialization = {
   prioriteCompetences: [{ competence: 'Chasseur' }, { competence: 'Sniper' }, { competence: 'Assaut' }],
 }
 
-function profile(overrides: Record<string, unknown> = {}) {
+function generation(overrides: Record<string, unknown> = {}) {
   return {
-    id: 1,
-    nom: 'Profil de test',
     type: 'Type de test',
     specialisation: specialization,
-    especesAutorisees: ['Humain'],
-    equipementParRang: [],
+    rang: 1,
+    equipement: { rangMin: 1, rangMax: 10, categoriesArmes: [], typesDegats: [] },
     ...overrides,
   }
 }
@@ -35,11 +33,7 @@ function randomForAbilityScores() {
   ].flat()
   let index = 0
   return () => {
-    if (index === 0) {
-      index += 1
-      return 0.5
-    }
-    return index <= rolls.length ? (rolls[index++ - 1]! - 0.5) / 6 : 0.5
+    return index < rolls.length ? (rolls[index++]! - 0.5) / 6 : 0.5
   }
 }
 
@@ -56,24 +50,18 @@ describe('enemy generation', () => {
       .map((caracteristique) => ({ caracteristique }))
     const weapon = {
       id: 20,
-      nom: 'Arme du catalogue',
+      nom: 'Arme du catalogue II',
       categorie: 'fusil-assaut',
       type: ['thermique'],
       tailleChargeur: 6,
       valeurDegats: '2d6+3',
       poids: 2,
     }
-    const equipmentProfile = profile({
+    const equipmentOptions = generation({
       specialisation: { ...specialization, prioriteCaracteristiques: priority },
-      equipementParRang: [{
-        rangMin: 1,
-        rangMax: 10,
-        categoriesArmes: ['fusil-assaut'],
-        typesDegats: ['thermique'],
-        ensemblesArmure: [],
-      }],
+      equipement: { rangMin: 1, rangMax: 10, categoriesArmes: ['fusil-assaut'], typesDegats: ['thermique'] },
     })
-    const generated = generateEnemySnapshot(equipmentProfile, 1, randomForAbilityScores(), [weapon])
+    const generated = generateEnemySnapshot(equipmentOptions, randomForAbilityScores(), [weapon])
 
     expect(generated.perception).toBe(18)
     expect(generated.force).toBe(17)
@@ -81,31 +69,59 @@ describe('enemy generation', () => {
       emplacement: 'principale', snapshot: weapon,
     }])
     weapon.nom = 'Catalogue modifié'
-    expect(generated.armes[0]!.snapshot.nom).toBe('Arme du catalogue')
+    expect(generated.armes[0]!.snapshot.nom).toBe('Arme du catalogue II')
   })
 
-  it('filters the random primary weapon by selected category, damage type, and first matching rank range', () => {
-    const matchingWeapon = { id: 1, nom: 'Fusil thermique', categorie: 'fusil-assaut', type: ['thermique'] }
+  it('filters the random primary weapon and Consortium armor by the selected equipment rank range', () => {
+    const matchingWeapon = { id: 1, nom: 'Fusil thermique II', categorie: 'fusil-assaut', type: ['thermique'] }
     const catalog = [
       matchingWeapon,
-      { id: 2, nom: 'Fusil plasma', categorie: 'fusil-assaut', type: ['plasma'] },
-      { id: 3, nom: 'Shotgun thermique', categorie: 'shotgun', type: ['thermique'] },
-      { id: 4, nom: 'Pistolet cinétique', categorie: 'pistolet', type: ['cinetique'] },
+      { id: 2, nom: 'Pistolet cinétique IV', categorie: 'pistolet', type: ['cinetique'] },
+      { id: 3, nom: 'Fusil plasma III', categorie: 'fusil-assaut', type: ['plasma'] },
+      { id: 4, nom: 'Shotgun thermique V', categorie: 'shotgun', type: ['thermique'] },
+      { id: 5, nom: 'Arme sans rang', categorie: 'fusil-assaut', type: ['thermique'] },
     ]
-    const profileWithRange = profile({
-      equipementParRang: [
-        { rangMin: 2, rangMax: 4, categoriesArmes: ['fusil-assaut'], typesDegats: ['thermique'], ensemblesArmure: [] },
-        { rangMin: 3, rangMax: 5, categoriesArmes: ['shotgun'], typesDegats: ['thermique'], ensemblesArmure: [] },
-      ],
+    const armorSet = { id: 1, nom: 'Consortium - Armure III', rang: 3, bonus: '', pieces: { docs: [] } }
+    const armorSets = [
+      armorSet,
+      { id: 2, nom: 'Consortium - Armure I', rang: 1, pieces: { docs: [] } },
+      { id: 3, nom: 'Union - Armure III', rang: 3, pieces: { docs: [] } },
+      { id: 4, nom: 'Consortium - Armure V', rang: 5, pieces: { docs: [] } },
+    ]
+    const options = generation({
+      rang: 1,
+      equipement: {
+        rangMin: 2,
+        rangMax: 4,
+        categoriesArmes: ['fusil-assaut', 'pistolet'],
+        typesDegats: ['thermique', 'cinetique'],
+      },
     })
 
-    const generated = generateEnemySnapshot(profileWithRange, 3, randomForAbilityScores(), catalog)
+    const generated = generateEnemySnapshot(options, randomForAbilityScores(), catalog, armorSets)
 
-    expect(generated.armes).toEqual([{ emplacement: 'principale', snapshot: matchingWeapon }])
+    expect(generated.armes).toEqual([{ emplacement: 'principale', snapshot: catalog[1] }])
+    expect(generated.equipement.ensembleArmure).toMatchObject({ id: armorSet.id, nom: armorSet.nom })
+  })
+
+  it('uses the default characteristic order and leaves skill points unspent without a specialization', () => {
+    const generated = generateEnemySnapshot(generation({ specialisation: null }), randomForAbilityScores())
+    expect(generated).toMatchObject({
+      force: 18,
+      habilite: 17,
+      connaissances: 16,
+      culture: 15,
+      anticipation: 14,
+      perception: 12,
+      specialisation: 'Aucune',
+      origine: 'Humain',
+      competences: [],
+    })
+    expect(generated.pointsDeCompetence).toBeGreaterThan(0)
   })
 
   it.each(Array.from({ length: 10 }, (_, index) => index + 1))('generates a valid rank %i using configured thresholds and rewards', (rank) => {
-    const generated = generateEnemySnapshot(profile(), rank, () => 0.5)
+    const generated = generateEnemySnapshot(generation({ rang: rank }), () => 0.5)
     expect(generated.rang).toBe(rank)
     expect(generated.pointsDeRang).toBe(RANK_THRESHOLDS[rank - 1])
     expect(computeRank(generated.pointsDeRang).level).toBe(rank)
@@ -135,7 +151,8 @@ describe('enemy generation', () => {
   it('derives shield stats from selected armor and includes equipment weight in stats', () => {
     const armorSet = {
       id: 8,
-      nom: 'Set de test',
+      nom: 'Consortium - Set III',
+      rang: 3,
       bonus: '',
       pieces: { docs: [
         { id: 1, nom: 'Tête', categorie: 'tete', valeurArmurePhysique: 1, poids: 1 },
@@ -144,17 +161,11 @@ describe('enemy generation', () => {
         { id: 4, nom: 'Jambes', categorie: 'jambes', valeurArmurePhysique: 1, poids: 1 },
       ] },
     }
-    const profileWithEquipment = profile({
-      equipementParRang: [{
-        rangMin: 1,
-        rangMax: 10,
-        categoriesArmes: ['fusil-assaut'],
-        typesDegats: ['thermique'],
-        ensemblesArmure: [armorSet],
-      }],
+    const weapon = { id: 30, nom: 'Arme légère II', categorie: 'fusil-assaut', type: ['thermique'], poids: 3 }
+    const options = generation({
+      equipement: { rangMin: 1, rangMax: 10, categoriesArmes: ['fusil-assaut'], typesDegats: ['thermique'] },
     })
-    const weapon = { id: 30, nom: 'Arme légère', categorie: 'fusil-assaut', type: ['thermique'], poids: 3 }
-    const generated = generateEnemySnapshot(profileWithEquipment, 1, () => 0.5, [weapon])
+    const generated = generateEnemySnapshot(options, () => 0.5, [weapon], [armorSet])
     const stats = calculateEnemyStats(generated)
 
     expect(generated.equipement.piecesArmure).toHaveLength(4)

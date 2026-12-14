@@ -17,13 +17,14 @@ export const EnemyProfiles: CollectionConfig = {
     useAsTitle: 'nom',
     defaultColumns: ['nom', 'type', 'specialisation', 'actif'],
     group: 'Jeu de Rôle',
+    hidden: true,
   },
   access: {
     admin: isAdmin,
     read: isAdmin,
-    create: isAdmin,
-    update: isAdmin,
-    delete: isAdmin,
+    create: () => false,
+    update: () => false,
+    delete: () => false,
   },
   fields: [
     {

@@ -1,6 +1,6 @@
 import { COMPETENCES_BASE } from '@/collections/Characters'
 import type { EnemySkill, EnemySnapshot, EnemyWeaponSnapshot } from '@/lib/enemyGenerator'
-import { ENEMY_SPECIES } from '@/lib/enemyProfileValidation'
+import { ENEMY_SPECIES, validateEnemyEquipmentSelection } from '@/lib/enemyProfileValidation'
 import { RANK_THRESHOLDS } from '@/lib/rankSystem'
 import { applyEnemyWeaponOperation, type EnemyWeaponOperation } from '@/lib/enemyWeaponState'
 
@@ -8,6 +8,17 @@ export { applyEnemyWeaponOperation }
 export type { EnemyWeaponOperation }
 
 export const MAX_ENEMIES_PER_MJ = 20
+
+export type EnemyGenerationRequest = {
+  type: string
+  specialisationId: number | null
+  rang: number
+  rangMin: number
+  rangMax: number
+  categoriesArmes: string[]
+  typesDegats: string[]
+  quantite: number
+}
 
 export type EnemyQuotaTransactionAdapter<Transaction> = {
   begin: () => Promise<Transaction | null>
@@ -33,6 +44,48 @@ function isNonEmptyString(value: unknown): value is string {
 
 function isNonNegativeInteger(value: unknown): value is number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+export function validateEnemyGenerationRequest(value: unknown): EnemyGenerationRequest {
+  const input = asRecord(value)
+  if (!input) throw new Error('Les paramètres de génération sont invalides.')
+  const type = typeof input.type === 'string' ? input.type.trim() : ''
+  const rang = Number(input.rang)
+  const rangMin = Number(input.rangMin)
+  const rangMax = Number(input.rangMax)
+  const quantite = Number(input.quantite)
+  const rawSpecializationId = input.specialisationId
+  const specialisationId = rawSpecializationId === null || rawSpecializationId === undefined || rawSpecializationId === ''
+    ? null
+    : Number(rawSpecializationId)
+
+  if (!type || type.length > 80) throw new Error('Le type de l’ennemi doit contenir entre 1 et 80 caractères.')
+  if (!Number.isSafeInteger(rang) || rang < 1 || rang > RANK_THRESHOLDS.length) {
+    throw new Error('Le rang doit être un entier de 1 à 10.')
+  }
+  if (specialisationId !== null && (!Number.isSafeInteger(specialisationId) || specialisationId < 1)) {
+    throw new Error('La spécialité sélectionnée est invalide.')
+  }
+  const equipmentSelection = {
+    rangMin,
+    rangMax,
+    categoriesArmes: input.categoriesArmes,
+    typesDegats: input.typesDegats,
+  }
+  const equipmentValidation = validateEnemyEquipmentSelection(equipmentSelection)
+  if (equipmentValidation !== true) throw new Error(equipmentValidation)
+  assertEnemyQuota(0, quantite)
+
+  return {
+    type,
+    specialisationId,
+    rang,
+    rangMin,
+    rangMax,
+    categoriesArmes: input.categoriesArmes as string[],
+    typesDegats: input.typesDegats as string[],
+    quantite,
+  }
 }
 
 export function ownerIdFromRelation(value: unknown): number | null {

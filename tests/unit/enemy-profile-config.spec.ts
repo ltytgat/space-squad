@@ -6,6 +6,7 @@ import {
   ENEMY_SKILLS,
   ENEMY_WEAPON_CATEGORIES,
   ENEMY_WEAPON_DAMAGE_TYPES,
+  validateEnemyEquipmentSelection,
   validateEnemyCharacteristicPriority,
   validateEnemyEquipmentRanges,
   validateEnemySkillPriority,
@@ -65,21 +66,48 @@ describe('enemy profile configuration', () => {
     expect(validateEnemyEquipmentRanges([{ rangMin: 1, rangMax: 3, typesDegats: ['explosif'] }])).not.toBe(true)
   })
 
-  it('links profiles to specializations, validates weapon filters, and selects existing armor sets', () => {
-    expect(EnemyProfiles.slug).toBe('enemy-profiles')
+  it('validates direct MJ equipment filters and an optional specialization choice', () => {
+    expect(validateEnemyEquipmentSelection({
+      rangMin: 2,
+      rangMax: 4,
+      categoriesArmes: ['fusil-assaut', 'pistolet'],
+      typesDegats: ['thermique', 'cinetique'],
+    })).toBe(true)
+    expect(validateEnemyEquipmentSelection({
+      rangMin: 4,
+      rangMax: 2,
+      categoriesArmes: [],
+      typesDegats: [],
+    })).not.toBe(true)
+    expect(validateEnemyEquipmentSelection({
+      rangMin: 1,
+      rangMax: 10,
+      categoriesArmes: ['fusil-assaut', 'fusil-assaut'],
+      typesDegats: [],
+    })).not.toBe(true)
+    expect(validateEnemyEquipmentSelection({
+      rangMin: 1,
+      rangMax: 10,
+      categoriesArmes: [],
+      typesDegats: ['explosif'],
+    })).not.toBe(true)
     expect(EnemySpecializations.slug).toBe('enemy-specializations')
-    expect(requireField(EnemyProfiles.fields, 'specialisation').relationTo).toBe('enemy-specializations')
-    expect(requireField(EnemyProfiles.fields, 'categoriesArmes').options).toEqual(ENEMY_WEAPON_CATEGORIES)
-    expect(requireField(EnemyProfiles.fields, 'typesDegats').options).toEqual(ENEMY_WEAPON_DAMAGE_TYPES)
-    expect(findField(EnemyProfiles.fields, 'armesPrincipales')).toBeUndefined()
-    expect(findField(EnemyProfiles.fields, 'armesSecondaires')).toBeUndefined()
-    expect(requireField(EnemyProfiles.fields, 'ensemblesArmure').relationTo).toBe('armor-sets')
-    expect(findField(EnemyProfiles.fields, 'boucliers')).toBeUndefined()
-    expect(requireField(EnemyProfiles.fields, 'type').admin).toMatchObject({
-      description: expect.stringContaining('ne modifie pas les règles de génération'),
-    })
+    expect(ENEMY_WEAPON_CATEGORIES.length).toBeGreaterThan(0)
+    expect(ENEMY_WEAPON_DAMAGE_TYPES.length).toBeGreaterThan(0)
     expect(requireField(EnemySpecializations.fields, 'prioriteCaracteristiques').maxRows).toBe(6)
     expect(requireField(EnemySpecializations.fields, 'prioriteCompetences').maxRows).toBe(COMPETENCES_BASE.length)
     expect(requireField(EnemySpecializations.fields, 'competence').options).toEqual(ENEMY_SKILLS)
+  })
+
+  it('preserves stored reference profiles while hiding them and rejecting admin writes', async () => {
+    expect(EnemyProfiles.slug).toBe('enemy-profiles')
+    expect(EnemyProfiles.admin).toMatchObject({ hidden: true })
+    for (const operation of ['create', 'update', 'delete'] as const) {
+      const access = EnemyProfiles.access?.[operation]
+      expect(typeof access).toBe('function')
+      if (typeof access === 'function') {
+        expect(access({ req: { user: { role: 'admin' } } } as never)).toBe(false)
+      }
+    }
   })
 })

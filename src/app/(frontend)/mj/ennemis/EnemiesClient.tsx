@@ -5,6 +5,7 @@ import { useRouter } from 'next/navigation'
 import { useState } from 'react'
 import type { Enemy } from '@/payload-types'
 import { applyEnemyWeaponOperation } from '@/lib/enemyWeaponState'
+import { ENEMY_WEAPON_CATEGORIES, ENEMY_WEAPON_DAMAGE_TYPES } from '@/lib/enemyWeaponOptions'
 import {
   deleteEnemyCard,
   duplicateEnemyCard,
@@ -55,11 +56,11 @@ type DerivedStats = {
   mouvement: number
 }
 type EnemyCardData = { enemy: Enemy; stats: DerivedStats }
-type ProfileOption = { id: number; nom: string; type: string; specialisation: string }
+type SpecializationOption = { id: number; nom: string }
 
 type Props = {
   enemyCards: EnemyCardData[]
-  profiles: ProfileOption[]
+  specializations: SpecializationOption[]
   skills: string[]
   species: { label: string; value: string }[]
   weapons: CatalogItem[]
@@ -147,11 +148,16 @@ function magazineCapacity(weapon: CatalogItem): number {
   return Number.isSafeInteger(capacity) && capacity > 0 ? capacity : 0
 }
 
-export function EnemiesClient({ enemyCards, profiles, skills, species, weapons, armorSets }: Props) {
+export function EnemiesClient({ enemyCards, specializations, skills, species, weapons, armorSets }: Props) {
   const router = useRouter()
-  const [profileId, setProfileId] = useState(profiles[0] ? String(profiles[0].id) : '')
+  const [specializationId, setSpecializationId] = useState('')
+  const [type, setType] = useState('Ennemi')
   const [rank, setRank] = useState('1')
+  const [equipmentRankMin, setEquipmentRankMin] = useState('1')
+  const [equipmentRankMax, setEquipmentRankMax] = useState('10')
   const [quantity, setQuantity] = useState('1')
+  const [weaponCategories, setWeaponCategories] = useState<string[]>([])
+  const [damageTypes, setDamageTypes] = useState<string[]>([])
   const [editingId, setEditingId] = useState<number | null>(null)
   const [draft, setDraft] = useState<EnemyEditDraft | null>(null)
   const [localWeaponStates, setLocalWeaponStates] = useState<Record<number, WeaponEntry[]>>({})
@@ -176,7 +182,16 @@ export function EnemiesClient({ enemyCards, profiles, skills, species, weapons, 
     setError('')
     setNotice('')
     try {
-      const result = await generateEnemyCards(profileId, Number(rank), Number(quantity))
+      const result = await generateEnemyCards({
+        type,
+        specialisationId: specializationId || null,
+        rang: Number(rank),
+        rangMin: Number(equipmentRankMin),
+        rangMax: Number(equipmentRankMax),
+        categoriesArmes: weaponCategories,
+        typesDegats: damageTypes,
+        quantite: Number(quantity),
+      })
       if (!result.success) return showError(result.error)
       finishMutation(`${result.enemies.length} fiche${result.enemies.length === 1 ? '' : 's'} générée${result.enemies.length === 1 ? '' : 's'}.`)
     } finally {
@@ -304,26 +319,50 @@ export function EnemiesClient({ enemyCards, profiles, skills, species, weapons, 
       <section className="enemy-generator-panel">
         <div>
           <h2>Générer des ennemis</h2>
-          <p>Choisissez un profil actif, un rang et une quantité. Chaque fiche est ensuite indépendante du profil. Les réserves sont illimitées; l’état des chargeurs et de la chauffe reste local à cette page.</p>
+          <p>Choisissez les paramètres de génération et l’équipement disponible. Les armes et armures sont tirées au hasard; l’espèce est Humain. Les réserves sont illimitées et l’état des chargeurs reste local à cette page.</p>
         </div>
-        {profiles.length > 0 ? (
-          <form className="enemy-generator-form" onSubmit={generate}>
-            <label>Profil
-              <select value={profileId} onChange={(event) => setProfileId(event.target.value)} required>
-                {profiles.map((profile) => <option key={profile.id} value={profile.id}>{profile.nom} · {profile.type} · {profile.specialisation}</option>)}
-              </select>
-            </label>
-            <label>Rang
-              <input type="number" min="1" max="10" step="1" value={rank} onChange={(event) => setRank(event.target.value)} required />
-            </label>
-            <label>Quantité
-              <input type="number" min="1" max="20" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} required />
-            </label>
-            <button type="submit" className="ss-btn ss-btn-primary" disabled={busy}>Générer</button>
-          </form>
-        ) : (
-          <p className="enemy-empty-hint">Aucun profil actif n’est configuré par l’administration.</p>
-        )}
+        <form className="enemy-generator-form" onSubmit={generate}>
+          <label>Type descriptif
+            <input maxLength={80} value={type} onChange={(event) => setType(event.target.value)} required />
+          </label>
+          <label>Spécialité
+            <select value={specializationId} onChange={(event) => setSpecializationId(event.target.value)}>
+              <option value="">Aucune</option>
+              {specializations.map((specialization) => <option key={specialization.id} value={specialization.id}>{specialization.nom}</option>)}
+            </select>
+          </label>
+          <label>Rang de l’ennemi
+            <input type="number" min="1" max="10" step="1" value={rank} onChange={(event) => setRank(event.target.value)} required />
+          </label>
+          <label>Rang minimum équipement
+            <input type="number" min="1" max="10" step="1" value={equipmentRankMin} onChange={(event) => setEquipmentRankMin(event.target.value)} required />
+          </label>
+          <label>Rang maximum équipement
+            <input type="number" min="1" max="10" step="1" value={equipmentRankMax} onChange={(event) => setEquipmentRankMax(event.target.value)} required />
+          </label>
+          <label>Quantité
+            <input type="number" min="1" max="20" step="1" value={quantity} onChange={(event) => setQuantity(event.target.value)} required />
+          </label>
+          <fieldset className="enemy-generator-options">
+            <legend>Catégories d’armes principales</legend>
+            <div className="enemy-generator-checkbox-list">
+              {ENEMY_WEAPON_CATEGORIES.map(({ label, value }) => <label className="enemy-generator-checkbox" key={value}>
+                <input type="checkbox" checked={weaponCategories.includes(value)} onChange={() => setWeaponCategories((current) => current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value])} />
+                {label}
+              </label>)}
+            </div>
+          </fieldset>
+          <fieldset className="enemy-generator-options">
+            <legend>Types de dégâts</legend>
+            <div className="enemy-generator-checkbox-list">
+              {ENEMY_WEAPON_DAMAGE_TYPES.map(({ label, value }) => <label className="enemy-generator-checkbox" key={value}>
+                <input type="checkbox" checked={damageTypes.includes(value)} onChange={() => setDamageTypes((current) => current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value])} />
+                {label}
+              </label>)}
+            </div>
+          </fieldset>
+          <button type="submit" className="ss-btn ss-btn-primary" disabled={busy}>Générer</button>
+        </form>
       </section>
 
       {(error || notice) && <p className={`enemy-feedback${error ? ' is-error' : ''}`} role={error ? 'alert' : 'status'}>{error || notice}</p>}
@@ -336,7 +375,7 @@ export function EnemiesClient({ enemyCards, profiles, skills, species, weapons, 
           </div>
         </div>
         {enemyCards.length === 0 ? (
-          <div className="enemy-empty-state">Aucune fiche pour le moment. Générez un ennemi à partir d’un profil actif.</div>
+          <div className="enemy-empty-state">Aucune fiche pour le moment. Choisissez vos paramètres pour générer un ennemi.</div>
         ) : (
           <div className="enemy-card-grid">
             {enemyCards.map(({ enemy, stats }) => {

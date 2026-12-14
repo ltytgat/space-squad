@@ -118,6 +118,41 @@
   min-height: 2.5rem;
 }
 
+.enemy-generator-options {
+  grid-column: 1 / -1;
+  display: flex;
+  flex-direction: column;
+  gap: .55rem;
+  padding: .8rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+}
+
+.enemy-generator-options legend {
+  padding-inline: .35rem;
+  color: var(--ss-text-muted);
+  font-size: .82rem;
+}
+
+.enemy-generator-checkbox-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem .8rem;
+}
+
+.enemy-generator-form .enemy-generator-checkbox {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: .4rem;
+}
+
+.enemy-generator-form .enemy-generator-checkbox input {
+  width: auto;
+  min-height: 0;
+  margin: 0;
+}
+
 .enemy-feedback {
   padding: .8rem 1rem;
   border: 1px solid var(--ss-cyan);

@@ -1,4 +1,7 @@
 import { COMPETENCES_BASE } from '@/collections/Characters'
+import { ENEMY_WEAPON_CATEGORIES, ENEMY_WEAPON_DAMAGE_TYPES } from '@/lib/enemyWeaponOptions'
+
+export { ENEMY_WEAPON_CATEGORIES, ENEMY_WEAPON_DAMAGE_TYPES } from '@/lib/enemyWeaponOptions'
 
 export const ENEMY_CHARACTERISTICS = [
   { label: 'Force', value: 'force' },
@@ -17,25 +20,33 @@ export const ENEMY_SPECIES = [
 
 export const ENEMY_SKILLS = COMPETENCES_BASE.map((value) => ({ label: value, value }))
 
-export const ENEMY_WEAPON_CATEGORIES = [
-  { label: "Fusil d'assaut", value: 'fusil-assaut' },
-  { label: 'Shotgun', value: 'shotgun' },
-  { label: 'Sniper', value: 'sniper' },
-  { label: 'Pistolet', value: 'pistolet' },
-  { label: 'Mêlée / CàC', value: 'melee' },
-  { label: 'Lourde', value: 'lourde' },
-] as const
-
-export const ENEMY_WEAPON_DAMAGE_TYPES = [
-  { label: 'Cinétique', value: 'cinetique' },
-  { label: 'Thermique', value: 'thermique' },
-  { label: 'Plasma', value: 'plasma' },
-] as const
-
 const CHARACTERISTIC_VALUES = ENEMY_CHARACTERISTICS.map(({ value }) => value)
 const SPECIES_VALUES = ENEMY_SPECIES.map(({ value }) => value)
 const WEAPON_CATEGORY_VALUES = ENEMY_WEAPON_CATEGORIES.map(({ value }) => value)
 const WEAPON_DAMAGE_VALUES = ENEMY_WEAPON_DAMAGE_TYPES.map(({ value }) => value)
+
+export function validateEnemyEquipmentSelection(value: unknown): true | string {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return 'Les filtres d’équipement sont invalides.'
+  const entry = value as Record<string, unknown>
+  const min = Number(entry.rangMin)
+  const max = Number(entry.rangMax)
+  if (!Number.isSafeInteger(min) || !Number.isSafeInteger(max) || min < 1 || max > 10 || min > max) {
+    return 'La plage d’équipement doit utiliser des rangs entiers de 1 à 10 et un minimum inférieur ou égal au maximum.'
+  }
+  const categories = entry.categoriesArmes
+  if (!Array.isArray(categories)
+    || categories.some((category) => !WEAPON_CATEGORY_VALUES.includes(category as never))
+    || new Set(categories).size !== categories.length) {
+    return 'Les catégories d’armes sélectionnées sont invalides ou dupliquées.'
+  }
+  const damageTypes = entry.typesDegats
+  if (!Array.isArray(damageTypes)
+    || damageTypes.some((type) => !WEAPON_DAMAGE_VALUES.includes(type as never))
+    || new Set(damageTypes).size !== damageTypes.length) {
+    return 'Les types de dégâts sélectionnés sont invalides ou dupliqués.'
+  }
+  return true
+}
 
 function orderedValues(value: unknown, key: string): unknown[] | null {
   if (!Array.isArray(value)) return null

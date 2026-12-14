@@ -4,6 +4,7 @@ import {
   applyEnemyWeaponOperation,
   enemyBelongsToUser,
   MAX_ENEMIES_PER_MJ,
+  validateEnemyGenerationRequest,
   validateEnemyEdits,
   withEnemyQuotaReservation,
   type EnemyQuotaTransactionAdapter,
@@ -46,6 +47,38 @@ beforeEach(() => {
 })
 
 describe('enemy action rules', () => {
+  it('validates direct generation parameters and supports no specialization', () => {
+    expect(validateEnemyGenerationRequest({
+      type: 'Patrouille',
+      specialisationId: '',
+      rang: '3',
+      rangMin: '2',
+      rangMax: '4',
+      categoriesArmes: ['fusil-assaut', 'pistolet'],
+      typesDegats: ['thermique', 'cinetique'],
+      quantite: '2',
+    })).toEqual({
+      type: 'Patrouille',
+      specialisationId: null,
+      rang: 3,
+      rangMin: 2,
+      rangMax: 4,
+      categoriesArmes: ['fusil-assaut', 'pistolet'],
+      typesDegats: ['thermique', 'cinetique'],
+      quantite: 2,
+    })
+    expect(() => validateEnemyGenerationRequest({ type: 'Patrouille', rang: 11 })).toThrow(/rang doit être un entier de 1 à 10/)
+    expect(() => validateEnemyGenerationRequest({
+      type: 'Patrouille', rang: 3, rangMin: 5, rangMax: 2, categoriesArmes: [], typesDegats: [], quantite: 1,
+    })).toThrow(/plage d’équipement/)
+    expect(() => validateEnemyGenerationRequest({
+      type: 'Patrouille', rang: 3, rangMin: 1, rangMax: 10, categoriesArmes: ['inconnue'], typesDegats: [], quantite: 1,
+    })).toThrow(/catégories d’armes/)
+    expect(() => validateEnemyGenerationRequest({
+      type: 'Patrouille', rang: 3, rangMin: 1, rangMax: 10, categoriesArmes: [], typesDegats: [], quantite: 21,
+    })).toThrow(/quantité/)
+  })
+
   it('checks relation ownership without accepting another MJ', () => {
     expect(enemyBelongsToUser(7, 7)).toBe(true)
     expect(enemyBelongsToUser({ id: 7 }, 7)).toBe(true)
