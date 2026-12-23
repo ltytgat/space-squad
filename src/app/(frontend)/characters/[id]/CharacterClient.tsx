@@ -8,7 +8,7 @@ import type { GravityLevel } from '@/lib/characterStats'
 import { minimumRankForChipSlot } from '@/lib/rankSystem'
 import { weaponRangeRows } from '@/lib/weaponRanges'
 import { weaponAllowedInSlot, weaponFromGroup, type CharacterWeaponSlot } from '@/lib/characterWeapons'
-import { assignCharacterSkillPoint, searchCharacterEditCatalog, updateCharacter, updateCharacterInEditMode, updateCharacterNotes, updateWeaponStatus, reloadWeapon } from './actions'
+import { assignCharacterSkillPoint, consumeEquippedConsumables, searchCharacterEditCatalog, updateCharacter, updateCharacterInEditMode, updateCharacterNotes, updateWeaponStatus, reloadWeapon } from './actions'
 import { MalusInput } from './MalusInput'
 import { KitUsageInput } from './KitUsageInput'
 import { CoachingInput } from './CoachingInput'
@@ -23,6 +23,13 @@ type CharacterProps = {
   allBaseSkills: string[]
   relatedShips: any[]
   relatedVehicles: any[]
+}
+
+type PendingConsumableUse = {
+  index: number
+  consumableId: number
+  name: string
+  source: string
 }
 
 const WEAPON_HEAT_SEGMENT_COUNT = 4
@@ -190,6 +197,10 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
   const [isSavingNotes, setIsSavingNotes] = useState(false)
   const [notesFeedback, setNotesFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(null)
   const hasUnsavedNotes = notesDraft !== savedNotes
+  const [pendingConsumableUses, setPendingConsumableUses] = useState<PendingConsumableUse[]>([])
+  const [isConsumingConsumables, setIsConsumingConsumables] = useState(false)
+  const [consumableUseFeedback, setConsumableUseFeedback] = useState<{ kind: 'error' | 'success'; message: string } | null>(null)
+  const hasPendingConsumableUses = pendingConsumableUses.length > 0
   const [gravityLevel, setGravityLevel] = useState<GravityLevel>('normale')
   const [weaponHeat, setWeaponHeat] = useState<Record<string, number>>({})
   const [isModified, setIsModified] = useState(false)
@@ -270,14 +281,14 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
   // Empêcher de quitter sans sauvegarder
   useEffect(() => {
     const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (isModified || hasUnsavedNotes) {
+      if (isModified || hasUnsavedNotes || hasPendingConsumableUses) {
         e.preventDefault()
         e.returnValue = ''
       }
     }
     window.addEventListener('beforeunload', handleBeforeUnload)
     return () => window.removeEventListener('beforeunload', handleBeforeUnload)
-  }, [isModified, hasUnsavedNotes])
+  }, [isModified, hasUnsavedNotes, hasPendingConsumableUses])
 
   const requestLevelUp = (skillName: string) => {
     if (editMode && managerChangedFields.has('pointsDeCompetence')) return
@@ -356,18 +367,18 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
 
   useEffect(() => {
     const handlePopState = () => {
-      if (isModified || hasUnsavedNotes) {
-        if (!confirm('Vous avez des modifications ou des Notes non sauvegardées. Voulez-vous vraiment quitter ?')) {
+      if (isModified || hasUnsavedNotes || hasPendingConsumableUses) {
+        if (!confirm('Vous avez des modifications, des Notes ou des consommations en attente. Voulez-vous vraiment quitter ?')) {
           window.history.pushState(null, '', window.location.href)
         }
       }
     }
-    if (isModified || hasUnsavedNotes) {
+    if (isModified || hasUnsavedNotes || hasPendingConsumableUses) {
       window.history.pushState(null, '', window.location.href)
       window.addEventListener('popstate', handlePopState)
     }
     return () => window.removeEventListener('popstate', handlePopState)
-  }, [isModified, hasUnsavedNotes])
+  }, [isModified, hasUnsavedNotes, hasPendingConsumableUses])
 
   // Fermer le tooltip lors de l'ouverture/fermeture des sélecteurs
   useEffect(() => {
@@ -484,6 +495,58 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
     setIsModified(true)
   }
 
+  const canUseEquippedConsumable = (consumable: any) => consumable?.categorie !== 'munitions' && consumable?.categorie !== 'outils'
+
+  const handleQueueConsumableUse = (index: number, consumable: any, source: string) => {
+    if (!canUseEquippedConsumable(consumable)) return
+    const consumableId = Number(relationId(consumable))
+    if (!Number.isSafeInteger(index) || index < 0 || !Number.isSafeInteger(consumableId) || consumableId <= 0) return
+    setPendingConsumableUses((previous) => previous.some((use) => use.index === index)
+      ? previous
+      : [...previous, { index, consumableId, name: consumable.nom ?? 'Consommable', source }])
+    setConsumableUseFeedback(null)
+  }
+
+  const isConsumableUseQueued = (consumable: any) => pendingConsumableUses.some((use) =>
+    use.index === consumable.originalIndex && use.consumableId === Number(relationId(consumable)),
+  )
+
+  const handleConfirmConsumableUses = async () => {
+    if (isConsumingConsumables || !pendingConsumableUses.length) return
+    if (isModified) {
+      setConsumableUseFeedback({ kind: 'error', message: 'Validez ou annulez les autres modifications avant de consommer ces objets.' })
+      return
+    }
+    setIsConsumingConsumables(true)
+    setConsumableUseFeedback(null)
+    try {
+      await consumeEquippedConsumables(character.id, pendingConsumableUses.map(({ index, consumableId }) => ({ index, consumableId })))
+      const consumedByIndex = new Map(pendingConsumableUses.map(({ index, consumableId }) => [index, consumableId]))
+      const removeConsumed = (previous: any) => ({
+        ...previous,
+        consommablesEquipes: (previous.consommablesEquipes ?? []).filter((item: any, index: number) =>
+          consumedByIndex.get(index) !== Number(relationId(item)),
+        ),
+      })
+      setCharacter(removeConsumed)
+      setLastSavedCharacter(removeConsumed)
+      setPendingConsumableUses([])
+      setConsumableUseFeedback({ kind: 'success', message: 'Consommations validées.' })
+    } catch (error) {
+      setConsumableUseFeedback({
+        kind: 'error',
+        message: error instanceof Error ? error.message : 'Impossible de consommer ces objets.',
+      })
+    } finally {
+      setIsConsumingConsumables(false)
+    }
+  }
+
+  const handleRemovePendingConsumableUse = (index: number) => {
+    setPendingConsumableUses((previous) => previous.filter((use) => use.index !== index))
+    setConsumableUseFeedback(null)
+  }
+
   const inventoryEditSection = inventoryEditor?.section ?? null
   useEffect(() => {
     if (!editMode || !inventoryEditSection) return
@@ -553,6 +616,13 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
       setLastSavedCharacter(character)
       setManagerChangedFields(new Set())
       setIsModified(false)
+      const stillEquipped = pendingConsumableUses.filter((use) =>
+        Number(relationId(character.consommablesEquipes?.[use.index])) === use.consumableId,
+      )
+      if (stillEquipped.length !== pendingConsumableUses.length) {
+        setPendingConsumableUses(stillEquipped)
+        setConsumableUseFeedback({ kind: 'error', message: 'Les consommables déplacés ou remplacés ont été retirés de la liste d’attente.' })
+      }
       alert('Modifications enregistrées !')
       return true
     } catch (err) {
@@ -1233,6 +1303,15 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
                     {items.map((item, iIdx) => (
                       <div key={iIdx} className="char-mini-consumable" style={{ position: 'relative' }}>
                         {renderItemImage(item)}
+                        {canUseEquippedConsumable(item) && <button
+                          type="button"
+                          className="char-consumable-use"
+                          aria-label={`Utiliser ${item.nom}`}
+                          disabled={isConsumingConsumables || isConsumableUseQueued(item)}
+                          onClick={() => handleQueueConsumableUse(item.originalIndex, item, `Armure ${label}`)}
+                        >
+                          {isConsumableUseQueued(item) ? 'En attente' : 'Utiliser'}
+                        </button>}
                         <button 
                           style={{ position: 'absolute', top: '-5px', right: '-5px', background: '#f44', border: 'none', borderRadius: '50%', color: 'white', width: '15px', height: '15px', fontSize: '10px', cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'center' }}
                           onClick={() => handleUnequipConsumable(item.originalIndex)}
@@ -1324,9 +1403,12 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
   const renderConsumableSlot = (label: string, consumable: any, slotKey: string) => {
     const item = consumable
     const isEquipped = !!item && typeof item !== 'string'
+    const equippedIndex = parseInt(slotKey.match(/\[(\d+)\]/)?.[1] || '-1')
+    const isQueued = pendingConsumableUses.some((use) => use.index === equippedIndex && use.consumableId === Number(relationId(item)))
 
     return (
       <div 
+        key={slotKey}
         className={`char-equip-slot${isEquipped ? '' : ' char-equip-slot-empty'}`}
       >
         <div className="char-equip-slot-header">
@@ -1359,6 +1441,15 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
             <span className="char-equip-empty-text">Vide</span>
           </div>
         )}
+        {isEquipped && canUseEquippedConsumable(item) && <button
+          type="button"
+          className="char-consumable-use"
+          aria-label={`Utiliser ${item.nom}`}
+          disabled={isConsumingConsumables || isQueued}
+          onClick={() => handleQueueConsumableUse(equippedIndex, item, 'Back-pack')}
+        >
+          {isQueued ? 'En attente' : 'Utiliser'}
+        </button>}
       </div>
     )
   }
@@ -1790,7 +1881,7 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
 
   const handleEditModeToggle = () => {
     if (modeChangeInFlight.current || isSaving) return
-    if ((isModified || hasUnsavedNotes) && !window.confirm('Vous avez des modifications ou des Notes non sauvegardées. Voulez-vous vraiment quitter cette fiche ?')) return
+    if ((isModified || hasUnsavedNotes || hasPendingConsumableUses) && !window.confirm('Vous avez des modifications, des Notes ou des consommations en attente. Voulez-vous vraiment quitter cette fiche ?')) return
 
     if (hasUnsavedNotes) {
       setNotesDraft(savedNotes)
@@ -2284,6 +2375,21 @@ export function CharacterClient({ character: initialCharacter, isAdmin, isOwner,
                   ))}
                 </div>
               )}
+
+              {hasPendingConsumableUses && <div className="char-consumption-pending">
+                <h4>Consommations en attente</h4>
+                <ul>
+                  {pendingConsumableUses.map((use) => <li key={`${use.index}-${use.consumableId}`}>
+                    <span><strong>{use.name}</strong> · {use.source}</span>
+                    <button type="button" aria-label={`Retirer ${use.name} de la liste d’attente`} disabled={isConsumingConsumables} onClick={() => handleRemovePendingConsumableUse(use.index)}>Retirer</button>
+                  </li>)}
+                </ul>
+                {isModified && <p>Enregistrez ou annulez les autres modifications avant de confirmer.</p>}
+                {consumableUseFeedback && <p role={consumableUseFeedback.kind === 'error' ? 'alert' : 'status'}>{consumableUseFeedback.message}</p>}
+                <button type="button" className="ss-button primary" onClick={handleConfirmConsumableUses} disabled={isConsumingConsumables || isModified}>
+                  {isConsumingConsumables ? 'Consommation…' : 'Confirmer les consommations'}
+                </button>
+              </div>}
 
               {usedStorageUnits > maxStorageUnits && (
                 <p style={{ color: '#ff4444', fontSize: '0.9em', marginTop: '10px' }}>

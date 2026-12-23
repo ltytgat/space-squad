@@ -2179,6 +2179,72 @@
   background: rgba(0, 212, 255, 0.05);
 }
 
+.char-mini-consumable {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.char-consumable-use {
+  background: rgba(0, 212, 255, 0.08);
+  border: 1px solid rgba(0, 212, 255, 0.35);
+  border-radius: 4px;
+  color: var(--ss-cyan);
+  cursor: pointer;
+  font-size: 0.7rem;
+  padding: 0.2rem 0.45rem;
+}
+
+.char-consumable-use:hover:not(:disabled) {
+  background: rgba(0, 212, 255, 0.18);
+}
+
+.char-consumable-use:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.char-consumption-pending {
+  margin-top: 1rem;
+  padding: 0.85rem;
+  border: 1px solid rgba(0, 212, 255, 0.3);
+  border-radius: 6px;
+  background: rgba(0, 212, 255, 0.04);
+}
+
+.char-consumption-pending h4 {
+  margin: 0 0 0.5rem;
+  color: var(--ss-cyan);
+}
+
+.char-consumption-pending ul {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.char-consumption-pending li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.char-consumption-pending li button {
+  background: transparent;
+  border: 0;
+  color: var(--ss-text-muted);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.char-consumption-pending p {
+  margin: 0.5rem 0;
+}
+
 /* ── Sélecteur d'équipement (Modal) ── */
 
 .char-selector-overlay {

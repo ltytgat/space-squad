@@ -28,7 +28,7 @@ vi.mock('@/lib/temporaryCharacterWorkspace', () => ({
 
 import { createOwnedCharacter, selectOwnedCharacter } from '@/app/(frontend)/mes-personnages/actions'
 import { joinSquadWithCode } from '@/app/(frontend)/escouade/actions'
-import { updateCharacter, updateCharacterInEditMode } from '@/app/(frontend)/characters/[id]/actions'
+import { consumeEquippedConsumables, updateCharacter, updateCharacterInEditMode } from '@/app/(frontend)/characters/[id]/actions'
 
 const mj = { id: 7, role: 'player', isMJ: true }
 const npc = { id: 20, user: 7, typePersonnage: 'pnj', creationEtape: 'termine', groupe: null }
@@ -129,6 +129,43 @@ describe('character creation types', () => {
     mocks.getActiveMode.mockResolvedValue('mj')
     mocks.getOwnedCharacters.mockResolvedValue([npc])
     expect(await selectOwnedCharacter(20)).toMatchObject({ success: true, href: '/characters/20' })
+  })
+})
+
+describe('equipped consumable usage', () => {
+  it('removes selected equipped items without adding them to the inventory', async () => {
+    mocks.findByID.mockResolvedValue({
+      ...npc,
+      consommablesEquipes: [91, 92, 93],
+      inventaire: [{ consommable: 92, quantite: 1 }],
+    })
+    mocks.find.mockResolvedValue({ docs: [{ id: 92, categorie: 'soins' }] })
+
+    await consumeEquippedConsumables(20, [{ index: 1, consumableId: 92 }])
+
+    expect(mocks.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: { consommablesEquipes: [91, 93] },
+    }))
+    expect(mocks.update.mock.calls[0][0].data).not.toHaveProperty('inventaire')
+  })
+
+  it('rejects stale or duplicate consumable selections without updating the character', async () => {
+    mocks.findByID.mockResolvedValue({ ...npc, consommablesEquipes: [91, 92] })
+
+    await expect(consumeEquippedConsumables(20, [{ index: 0, consumableId: 92 }])).rejects.toThrow()
+    await expect(consumeEquippedConsumables(20, [
+      { index: 1, consumableId: 92 },
+      { index: 1, consumableId: 92 },
+    ])).rejects.toThrow()
+    expect(mocks.update).not.toHaveBeenCalled()
+  })
+
+  it.each(['munitions', 'outils'])('rejects %s because they are not usable consumables', async (categorie) => {
+    mocks.findByID.mockResolvedValue({ ...npc, consommablesEquipes: [91] })
+    mocks.find.mockResolvedValue({ docs: [{ id: 91, categorie }] })
+
+    await expect(consumeEquippedConsumables(20, [{ index: 0, consumableId: 91 }])).rejects.toThrow()
+    expect(mocks.update).not.toHaveBeenCalled()
   })
 })
 

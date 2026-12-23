@@ -360,6 +360,72 @@ export async function updateCharacter(characterId: number, data: any) {
   return { success: true }
 }
 
+export async function consumeEquippedConsumables(
+  characterId: number,
+  uses: { index: number; consumableId: number }[],
+) {
+  const { payload, user, character, isManager, isTemporary } = await getAuthorizedCharacter(characterId)
+  if (!isManager && !isCharacterCreationComplete(character)) {
+    throw new Error('Terminez le parcours de création avant de modifier cette fiche.')
+  }
+  if (!Array.isArray(uses) || uses.length < 1 || uses.length > 100) throw new Error('Liste de consommations invalide.')
+
+  const equipped = Array.isArray(character.consommablesEquipes) ? character.consommablesEquipes : []
+  const consumedIndexes = new Set<number>()
+  for (const use of uses) {
+    if (!use || !Number.isSafeInteger(use.index) || use.index < 0
+      || !Number.isSafeInteger(use.consumableId) || use.consumableId <= 0) {
+      throw new Error('Sélection de consommable invalide.')
+    }
+    if (consumedIndexes.has(use.index)) throw new Error('Un même emplacement ne peut être consommé qu’une fois.')
+    if (relationNumericId(equipped[use.index]) !== use.consumableId) {
+      throw new Error('Un consommable sélectionné n’est plus équipé à cet emplacement.')
+    }
+    consumedIndexes.add(use.index)
+  }
+  const consumableIds = [...new Set(uses.map(({ consumableId }) => consumableId))]
+  const { docs: consumables } = await payload.find({
+    collection: 'consumables',
+    where: { id: { in: consumableIds } },
+    depth: 0,
+    limit: consumableIds.length,
+    overrideAccess: true,
+  })
+  const consumablesById = new Map<number, any>()
+  for (const consumable of consumables as any[]) {
+    const id = relationNumericId(consumable)
+    if (id !== null) consumablesById.set(id, consumable)
+  }
+  for (const consumableId of consumableIds) {
+    const consumable = consumablesById.get(consumableId)
+    if (!consumable) throw new Error('Un consommable sélectionné n’existe plus dans le catalogue.')
+    if (consumable.categorie === 'munitions') {
+      throw new Error('Les munitions doivent être consommées via le rechargement des armes.')
+    }
+    if (consumable.categorie === 'outils') {
+      throw new Error('Les outils sont permanents et ne peuvent pas être consommés.')
+    }
+  }
+  const remaining = equipped.filter((_: any, index: number) => !consumedIndexes.has(index))
+  if (isTemporary) validateTemporaryCharacterUpdate({ consommablesEquipes: remaining }, character, {
+    maxArrayItems: TEMP_WORKSPACE_MAX_ARRAY_ITEMS,
+    maxCustomSkills: TEMP_WORKSPACE_MAX_CUSTOM_SKILLS,
+    maxPayloadBytes: TEMP_WORKSPACE_MAX_PAYLOAD_BYTES,
+  })
+
+  await payload.update({
+    collection: 'characters',
+    id: characterId,
+    data: { consommablesEquipes: remaining },
+    user: user ?? undefined,
+    overrideAccess: true,
+  })
+
+  revalidatePath(`/characters/${characterId}`)
+  revalidatePath(`/temporary-character/${characterId}`)
+  return { success: true }
+}
+
 export async function updateCharacterNotes(characterId: number, notes: string) {
   const { payload, user, isTemporary } = await getAuthorizedCharacter(characterId)
   if (isTemporary) throw new Error('Les Notes ne sont pas disponibles sur les personnages temporaires.')
