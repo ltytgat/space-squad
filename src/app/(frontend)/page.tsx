@@ -132,6 +132,9 @@ export default async function HomePage() {
                 <a href="/docs/R%C3%A8gles.pdf" target="_blank" rel="noreferrer" className="ss-btn ss-btn-primary">
                   Lire le livre (PDF) →
                 </a>
+                <Link href="/devlog" className="ss-btn ss-btn-outline">
+                  Historique des règles →
+                </Link>
               </article>
 
               <article className="ss-card">

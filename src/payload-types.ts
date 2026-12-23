@@ -73,6 +73,7 @@ export interface Config {
     enemies: Enemy;
     media: Media;
     'lore-articles': LoreArticle;
+    'rules-devlogs': RulesDevlog;
     groups: Group;
     ships: Ship;
     'ship-models': ShipModel;
@@ -119,6 +120,7 @@ export interface Config {
     enemies: EnemiesSelect<false> | EnemiesSelect<true>;
     media: MediaSelect<false> | MediaSelect<true>;
     'lore-articles': LoreArticlesSelect<false> | LoreArticlesSelect<true>;
+    'rules-devlogs': RulesDevlogsSelect<false> | RulesDevlogsSelect<true>;
     groups: GroupsSelect<false> | GroupsSelect<true>;
     ships: ShipsSelect<false> | ShipsSelect<true>;
     'ship-models': ShipModelsSelect<false> | ShipModelsSelect<true>;
@@ -593,6 +595,28 @@ export interface LoreArticle {
   updatedAt: string;
   createdAt: string;
   _status?: ('draft' | 'published') | null;
+}
+/**
+ * Historique des modifications des règles de Space Squad.
+ *
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "rules-devlogs".
+ */
+export interface RulesDevlog {
+  id: number;
+  version: string;
+  changes: {
+    title: string;
+    type: 'ajout' | 'modification' | 'suppression';
+    description: string;
+    id?: string | null;
+  }[];
+  /**
+   * Indiquez les tableaux concernés pour afficher le lien de téléchargement du ZIP.
+   */
+  tableau?: string | null;
+  updatedAt: string;
+  createdAt: string;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema
@@ -1788,6 +1812,10 @@ export interface PayloadLockedDocument {
         value: number | LoreArticle;
       } | null)
     | ({
+        relationTo: 'rules-devlogs';
+        value: number | RulesDevlog;
+      } | null)
+    | ({
         relationTo: 'groups';
         value: number | Group;
       } | null)
@@ -2087,6 +2115,24 @@ export interface LoreArticlesSelect<T extends boolean = true> {
   updatedAt?: T;
   createdAt?: T;
   _status?: T;
+}
+/**
+ * This interface was referenced by `Config`'s JSON-Schema
+ * via the `definition` "rules-devlogs_select".
+ */
+export interface RulesDevlogsSelect<T extends boolean = true> {
+  version?: T;
+  changes?:
+    | T
+    | {
+        title?: T;
+        type?: T;
+        description?: T;
+        id?: T;
+      };
+  tableau?: T;
+  updatedAt?: T;
+  createdAt?: T;
 }
 /**
  * This interface was referenced by `Config`'s JSON-Schema

@@ -18,6 +18,7 @@ import {EnemyProfiles} from './collections/EnemyProfiles'
 import {Enemies} from './collections/Enemies'
 import {Media} from './collections/Media'
 import {LoreArticles} from './collections/LoreArticles'
+import {RulesDevlogs} from './collections/RulesDevlogs'
 import {Characters} from './collections/Characters'
 import {CharacterWorkspaces} from './collections/CharacterWorkspaces'
 import {Formations} from './collections/Formations'
@@ -60,7 +61,7 @@ export default buildConfig({
             baseDir: path.resolve(dirname),
         },
     },
-    collections: [Users, EnemySpecializations, EnemyProfiles, Enemies, Media, LoreArticles, Groups, Ships, ShipModels, ShipSaleModels, ShipWeapons, ShipModules, ShipConsumables, VehicleVariants, VehicleSaleModels, Vehicles, Weapons, Armors, ArmorSets, Characters, CharacterWorkspaces, Formations, SpecialRoles, Mods, AtelierModifications, CustomEquipment, Consumables, Chips, Factions, FactionRewardTiers, SessionRewards, ShopTransactions, ShopPolicyPresets, ContactMessages],
+    collections: [Users, EnemySpecializations, EnemyProfiles, Enemies, Media, LoreArticles, RulesDevlogs, Groups, Ships, ShipModels, ShipSaleModels, ShipWeapons, ShipModules, ShipConsumables, VehicleVariants, VehicleSaleModels, Vehicles, Weapons, Armors, ArmorSets, Characters, CharacterWorkspaces, Formations, SpecialRoles, Mods, AtelierModifications, CustomEquipment, Consumables, Chips, Factions, FactionRewardTiers, SessionRewards, ShopTransactions, ShopPolicyPresets, ContactMessages],
     editor: lexicalEditor({
         features: ({ defaultFeatures }) => [
             ...defaultFeatures,

@@ -52,6 +52,7 @@ import * as migration_20261117_180000_atelier_dice_keep_add from './20261117_180
 import * as migration_20261209_094505_enemy_generator from './20261209_094505_enemy_generator';
 import * as migration_20261209_113800_enemy_profile_shield_from_armor from './20261209_113800_enemy_profile_shield_from_armor';
 import * as migration_20261214_130748_enemy_weapon_filter_local_ammo from './20261214_130748_enemy_weapon_filter_local_ammo';
+import * as migration_20261223_025700_rules_devlogs from './20261223_025700_rules_devlogs';
 
 export const migrations = [
   {
@@ -323,5 +324,10 @@ export const migrations = [
     up: migration_20261214_130748_enemy_weapon_filter_local_ammo.up,
     down: migration_20261214_130748_enemy_weapon_filter_local_ammo.down,
     name: '20261214_130748_enemy_weapon_filter_local_ammo'
+  },
+  {
+    up: migration_20261223_025700_rules_devlogs.up,
+    down: migration_20261223_025700_rules_devlogs.down,
+    name: '20261223_025700_rules_devlogs'
   },
 ];
