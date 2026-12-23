@@ -136,6 +136,7 @@ export const Enemies: CollectionConfig = {
       name: 'armes',
       type: 'array',
       label: 'Armes (snapshot)',
+      maxRows: 2,
       fields: [
         {
           name: 'emplacement',
@@ -143,7 +144,10 @@ export const Enemies: CollectionConfig = {
           required: true,
           label: 'Emplacement',
           enumName: 'enemy_weapon_slot',
-          options: [{ label: 'Principale', value: 'principale' }],
+          options: [
+            { label: 'Principale', value: 'principale' },
+            { label: 'Mêlée / CàC', value: 'secondaire' },
+          ],
         },
         { name: 'snapshot', type: 'json', required: true, label: 'Arme (snapshot)' },
       ],

@@ -111,10 +111,19 @@ describe('enemy action rules', () => {
     expect(() => validateEnemyEdits({ competences: [
       { competence: 'Chasseur', valeur: 1 }, { competence: 'Chasseur', valeur: 2 },
     ] })).toThrow(/invalide ou dupliquée/)
-    expect(validateEnemyEdits({ armes: [{
-      emplacement: 'principale', snapshot: { tailleChargeur: 4 }, chargeurActuel: 5, chauffe: 0,
-    }] }).armes).toEqual([{ emplacement: 'principale', snapshot: { tailleChargeur: 4 } }])
-    expect(() => validateEnemyEdits({ armes: [{ emplacement: 'secondaire', snapshot: {} }] })).toThrow(/emplacement/)
+    expect(validateEnemyEdits({ armes: [
+      { emplacement: 'principale', snapshot: { tailleChargeur: 4 }, chargeurActuel: 5, chauffe: 0 },
+      { emplacement: 'secondaire', snapshot: { categorie: 'melee' } },
+    ] }).armes).toEqual([
+      { emplacement: 'principale', snapshot: { tailleChargeur: 4 } },
+      { emplacement: 'secondaire', snapshot: { categorie: 'melee' } },
+    ])
+    expect(() => validateEnemyEdits({ armes: [
+      { emplacement: 'secondaire', snapshot: {} }, { emplacement: 'secondaire', snapshot: {} },
+    ] })).toThrow(/emplacement/)
+    expect(() => validateEnemyEdits({ armes: [
+      { emplacement: 'principale', snapshot: {} }, { emplacement: 'secondaire', snapshot: {} }, { emplacement: 'principale', snapshot: {} },
+    ] })).toThrow(/liste des armes/)
   })
 
   it('applies firing, unlimited reloads, cooling, and resets to local weapon state', () => {

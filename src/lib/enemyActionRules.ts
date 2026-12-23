@@ -148,15 +148,17 @@ function validateEquipment(value: unknown): EnemySnapshot['equipement'] {
 }
 
 function validateWeaponSnapshots(value: unknown): EnemyWeaponSnapshot[] {
-  if (!Array.isArray(value) || value.length > 1) throw new Error('La liste des armes est invalide.')
+  if (!Array.isArray(value) || value.length > 2) throw new Error('La liste des armes est invalide.')
+  const seenSlots = new Set<string>()
   return value.map((entry) => {
     const weapon = asRecord(entry)
-    if (!weapon || weapon.emplacement !== 'principale') {
+    if (!weapon || !['principale', 'secondaire'].includes(String(weapon.emplacement)) || seenSlots.has(String(weapon.emplacement))) {
       throw new Error('Un emplacement d’arme est invalide.')
     }
+    seenSlots.add(String(weapon.emplacement))
     const snapshot = asRecord(weapon.snapshot)
     if (!snapshot) throw new Error('La configuration de l’arme est invalide.')
-    return { emplacement: 'principale', snapshot: cloneValue(snapshot) }
+    return { emplacement: weapon.emplacement as EnemyWeaponSnapshot['emplacement'], snapshot: cloneValue(snapshot) }
   })
 }
 

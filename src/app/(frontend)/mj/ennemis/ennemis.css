@@ -180,9 +180,42 @@
 
 .enemy-card-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 1rem;
   align-items: start;
+}
+
+.enemy-collapsed-list {
+  display: flex;
+  flex-direction: column;
+  gap: .6rem;
+  padding: .9rem 1rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius-lg);
+  background: var(--ss-bg-card);
+}
+
+.enemy-collapsed-list h3 {
+  color: var(--ss-text);
+  font-family: var(--ss-font-display);
+  font-size: .9rem;
+}
+
+.enemy-collapsed-names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: .45rem;
+}
+
+.enemy-collapsed-names button {
+  min-height: 2rem;
+  padding: .35rem .65rem;
+  border: 1px solid var(--ss-border);
+  border-radius: var(--ss-radius);
+  background: var(--ss-bg-alt);
+  color: var(--ss-text);
+  font-size: .82rem;
+  cursor: pointer;
 }
 
 .enemy-card {
@@ -381,7 +414,11 @@
   resize: vertical;
 }
 
-@media (max-width: 600px) {
+@media (max-width: 700px) {
+  .enemy-card-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
   .enemy-compact-stats {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }

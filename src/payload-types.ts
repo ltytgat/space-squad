@@ -528,7 +528,7 @@ export interface Enemy {
     | null;
   armes?:
     | {
-        emplacement: 'principale';
+        emplacement: 'principale' | 'secondaire';
         snapshot:
           | {
               [k: string]: unknown;

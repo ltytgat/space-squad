@@ -104,6 +104,44 @@ describe('enemy generation', () => {
     expect(generated.equipement.ensembleArmure).toMatchObject({ id: armorSet.id, nom: armorSet.nom })
   })
 
+  it('selects melee as an additional weapon and ignores damage filters for melee and heavy weapons', () => {
+    const weapons = [
+      { id: 1, nom: 'Fusil thermique II', categorie: 'fusil-assaut', type: ['thermique'] },
+      { id: 2, nom: 'Fusil cinétique II', categorie: 'fusil-assaut', type: ['cinetique'] },
+      { id: 3, nom: 'Canon lourd II', categorie: 'lourde', type: ['cinetique'], poids: 4 },
+      { id: 4, nom: 'Canon lourd IV', categorie: 'lourde', type: ['thermique'] },
+      { id: 5, nom: 'Lame de combat III', categorie: 'melee', type: ['melee'], poids: 1 },
+      { id: 6, nom: 'Lame de combat IV', categorie: 'melee', type: ['melee'] },
+    ]
+    const generated = generateEnemySnapshot(generation({
+      equipement: {
+        rangMin: 2,
+        rangMax: 3,
+        categoriesArmes: ['fusil-assaut', 'lourde', 'melee'],
+        typesDegats: ['thermique'],
+      },
+    }), randomForAbilityScores(), weapons)
+
+    expect(generated.armes).toEqual([
+      { emplacement: 'principale', snapshot: weapons[2] },
+      { emplacement: 'secondaire', snapshot: weapons[4] },
+    ])
+    expect(calculateEnemyStats(generated).totalWeaponWeightFinal).toBe(5)
+  })
+
+  it('selects heavy weapons from their full category regardless of damage type', () => {
+    const heavyWeapon = { id: 1, nom: 'Canon lourd III', categorie: 'lourde', type: ['plasma'] }
+    const generated = generateEnemySnapshot(generation({
+      equipement: { rangMin: 2, rangMax: 4, categoriesArmes: ['lourde'], typesDegats: ['thermique'] },
+    }), randomForAbilityScores(), [
+      { id: 2, nom: 'Canon lourd I', categorie: 'lourde', type: ['thermique'] },
+      heavyWeapon,
+      { id: 3, nom: 'Canon lourd V', categorie: 'lourde', type: ['thermique'] },
+    ])
+
+    expect(generated.armes).toEqual([{ emplacement: 'principale', snapshot: heavyWeapon }])
+  })
+
   it('uses the default characteristic order and leaves skill points unspent without a specialization', () => {
     const generated = generateEnemySnapshot(generation({ specialisation: null }), randomForAbilityScores())
     expect(generated).toMatchObject({

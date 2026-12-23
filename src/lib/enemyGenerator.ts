@@ -27,7 +27,7 @@ export type EnemyGenerationOptions = {
 }
 
 export type EnemyWeaponSnapshot = {
-  emplacement: 'principale'
+  emplacement: 'principale' | 'secondaire'
   snapshot: DataRecord
 }
 
@@ -172,9 +172,9 @@ function assertGenerationOptions(options: EnemyGenerationOptions): {
   }
 }
 
-function initialWeaponSnapshot(weapon: DataRecord): EnemyWeaponSnapshot {
+function initialWeaponSnapshot(weapon: DataRecord, emplacement: EnemyWeaponSnapshot['emplacement'] = 'principale'): EnemyWeaponSnapshot {
   return {
-    emplacement: 'principale',
+    emplacement,
     snapshot: cloneSnapshot(weapon),
   }
 }
@@ -185,16 +185,25 @@ function selectEquipment(
   armorSetCatalog: DataRecord[],
   random: () => number,
 ): EnemySnapshot['equipement'] & { weapons: EnemyWeaponSnapshot[] } {
-  const eligibleWeapons = weaponsCatalog.filter((weapon) => {
+  const isWithinRankRange = (weapon: DataRecord) => {
     const rank = weaponMinimumRank(weapon.nom)
-    const weaponTypes = Array.isArray(weapon.type) ? weapon.type : [weapon.type]
     return rank !== null
       && rank >= selection.rangMin
       && rank <= selection.rangMax
-      && selection.categoriesArmes.includes(String(weapon.categorie))
-      && weaponTypes.some((type) => selection.typesDegats.includes(String(type)))
+  }
+  const eligiblePrimaryWeapons = weaponsCatalog.filter((weapon) => {
+    const category = String(weapon.categorie)
+    const weaponTypes = Array.isArray(weapon.type) ? weapon.type : [weapon.type]
+    return isWithinRankRange(weapon)
+      && category !== 'melee'
+      && selection.categoriesArmes.includes(category)
+      && (category === 'lourde' || weaponTypes.some((type) => selection.typesDegats.includes(String(type))))
   })
-  const primary = choose(eligibleWeapons, random)
+  const primary = choose(eligiblePrimaryWeapons, random)
+  const eligibleMeleeWeapons = selection.categoriesArmes.includes('melee')
+    ? weaponsCatalog.filter((weapon) => weapon.categorie === 'melee' && isWithinRankRange(weapon))
+    : []
+  const melee = choose(eligibleMeleeWeapons, random)
   const eligibleArmorSets = armorSetCatalog.filter((armorSet) => {
     const name = typeof armorSet.nom === 'string' ? armorSet.nom : ''
     const rank = Number(armorSet.rang)
@@ -217,6 +226,7 @@ function selectEquipment(
 
   const weapons: EnemyWeaponSnapshot[] = []
   if (primary) weapons.push(initialWeaponSnapshot(primary))
+  if (melee) weapons.push(initialWeaponSnapshot(melee, 'secondaire'))
 
   return {
     ensembleArmure: armorSet ? cloneSnapshot(armorSet) : null,
@@ -252,7 +262,8 @@ export function calculateEnemyStats(enemy: Pick<EnemySnapshot,
     }
   }
   const weapons = enemy.armes
-  character.armePrincipale = weapons[0]?.snapshot
+  character.armePrincipale = weapons.find(({ emplacement }) => emplacement === 'principale')?.snapshot
+  character.armeDeMelee = weapons.find(({ emplacement }) => emplacement === 'secondaire')?.snapshot
 
   return calculateStats(character)
 }

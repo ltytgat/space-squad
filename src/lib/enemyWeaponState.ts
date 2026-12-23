@@ -1,7 +1,7 @@
 export type EnemyWeaponOperation = 'fire' | 'reload' | 'cool' | 'reset'
 
 export type EnemyWeaponState = {
-  emplacement: 'principale'
+  emplacement: 'principale' | 'secondaire'
   snapshot: Record<string, unknown>
   chargeurActuel: number
   chauffe: number

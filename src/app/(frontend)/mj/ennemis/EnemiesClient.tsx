@@ -10,7 +10,6 @@ import {
   deleteEnemyCard,
   duplicateEnemyCard,
   generateEnemyCards,
-  setEnemyMasked,
   updateEnemyCard,
 } from './actions'
 import { copyDisplayedDamage } from '@/lib/roll20Copy'
@@ -20,7 +19,7 @@ type CatalogItem = DataRecord & { id: number; nom: string }
 type ArmorSetItem = CatalogItem & { pieces?: unknown }
 type WeaponEntry = {
   id?: string | null
-  emplacement: 'principale'
+  emplacement: 'principale' | 'secondaire'
   snapshot: DataRecord
   chargeurActuel: number
   chauffe: number
@@ -102,7 +101,7 @@ function equipmentFromEnemy(enemy: Enemy): EquipmentSnapshot {
 
 function weaponsFromEnemy(enemy: Enemy, previousState: WeaponEntry[] = []): WeaponEntry[] {
   if (!Array.isArray(enemy.armes)) return []
-  return enemy.armes.filter((weapon) => weapon.emplacement === 'principale').map((weapon) => {
+  return enemy.armes.filter((weapon) => weapon.emplacement === 'principale' || weapon.emplacement === 'secondaire').map((weapon) => {
     const oldState = previousState.find(({ emplacement }) => emplacement === weapon.emplacement)
     const snapshot = asRecord(weapon.snapshot) ?? {}
     return {
@@ -148,6 +147,21 @@ function magazineCapacity(weapon: CatalogItem): number {
   return Number.isSafeInteger(capacity) && capacity > 0 ? capacity : 0
 }
 
+function CollapsedEnemyList({ enemies, onRestore }: { enemies: Enemy[]; onRestore: (enemyId: number) => void }) {
+  if (enemies.length === 0) return null
+
+  return (
+    <div className="enemy-collapsed-list" aria-label="Fiches réduites">
+      <h3>Fiches réduites</h3>
+      <div className="enemy-collapsed-names">
+        {enemies.map((enemy) => <button type="button" key={enemy.id} onClick={() => onRestore(enemy.id)}>
+          {enemy.nom}
+        </button>)}
+      </div>
+    </div>
+  )
+}
+
 export function EnemiesClient({ enemyCards, specializations, skills, species, weapons, armorSets }: Props) {
   const router = useRouter()
   const [specializationId, setSpecializationId] = useState('')
@@ -161,6 +175,7 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
   const [editingId, setEditingId] = useState<number | null>(null)
   const [draft, setDraft] = useState<EnemyEditDraft | null>(null)
   const [localWeaponStates, setLocalWeaponStates] = useState<Record<number, WeaponEntry[]>>({})
+  const [collapsedEnemyIds, setCollapsedEnemyIds] = useState<Set<number>>(() => new Set())
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
@@ -219,31 +234,32 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
     }
   }
 
-  const runWeaponOperation = (enemyId: number, operation: 'fire' | 'reload' | 'cool' | 'reset') => {
+  const runWeaponOperation = (enemyId: number, emplacement: WeaponEntry['emplacement'], operation: 'fire' | 'reload' | 'cool' | 'reset') => {
     const enemy = enemyCards.find(({ enemy: card }) => card.id === enemyId)?.enemy
     if (!enemy) return
     const currentWeapons = localWeaponStates[enemyId] ?? weaponsFromEnemy(enemy)
     setError('')
     try {
-      const currentWeapon = currentWeapons[0]
+      const currentWeapon = currentWeapons.find((weapon) => weapon.emplacement === emplacement)
       if (!currentWeapon) return
       const nextWeapon = applyEnemyWeaponOperation(currentWeapon, operation)
-      setLocalWeaponStates((current) => ({ ...current, [enemyId]: [nextWeapon] }))
+      setLocalWeaponStates((current) => ({
+        ...current,
+        [enemyId]: currentWeapons.map((weapon) => weapon.emplacement === emplacement ? nextWeapon : weapon),
+      }))
     } catch (weaponError) {
       showError(weaponError instanceof Error ? weaponError.message : 'La mise à jour locale de l’arme a échoué.')
     }
   }
 
-  const runCardOperation = async (operation: 'duplicate' | 'mask' | 'unmask' | 'delete', enemy: Enemy) => {
+  const runCardOperation = async (operation: 'duplicate' | 'delete', enemy: Enemy) => {
     if (operation === 'delete' && !window.confirm(`Supprimer la fiche « ${enemy.nom} » ?`)) return
     setBusy(true)
     setError('')
     try {
       const result = operation === 'duplicate'
         ? await duplicateEnemyCard(enemy.id)
-        : operation === 'delete'
-          ? await deleteEnemyCard(enemy.id)
-          : await setEnemyMasked(enemy.id, operation === 'mask')
+        : await deleteEnemyCard(enemy.id)
       if (!result.success) return showError(result.error)
       if (operation === 'delete') {
         setLocalWeaponStates((current) => {
@@ -251,8 +267,13 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
           delete next[enemy.id]
           return next
         })
+        setCollapsedEnemyIds((current) => {
+          const next = new Set(current)
+          next.delete(enemy.id)
+          return next
+        })
       }
-      finishMutation(operation === 'duplicate' ? 'Fiche ennemie dupliquée.' : operation === 'delete' ? 'Fiche ennemie supprimée.' : 'Visibilité mise à jour.')
+      finishMutation(operation === 'duplicate' ? 'Fiche ennemie dupliquée.' : 'Fiche ennemie supprimée.')
     } finally {
       setBusy(false)
     }
@@ -275,18 +296,19 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
     patchDraft({ competences: skillsNow })
   }
 
-  const updateWeaponSelection = (value: string) => {
+  const updateWeaponSelection = (emplacement: WeaponEntry['emplacement'], value: string) => {
     if (!draft) return
-    if (!value) return patchDraft({ armes: [] })
+    const remainingWeapons = draft.armes.filter((weapon) => weapon.emplacement !== emplacement)
+    if (!value) return patchDraft({ armes: remainingWeapons })
     const selected = weapons.find((weapon) => String(weapon.id) === value)
     if (!selected) return
     patchDraft({
-      armes: [{
-        emplacement: 'principale',
+      armes: [...remainingWeapons, {
+        emplacement,
         snapshot: JSON.parse(JSON.stringify(selected)) as DataRecord,
         chargeurActuel: magazineCapacity(selected),
         chauffe: 0,
-      }],
+      }].sort((left, right) => left.emplacement === 'principale' ? -1 : right.emplacement === 'principale' ? 1 : 0),
     })
   }
 
@@ -313,6 +335,11 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
     setError('')
     setNotice('')
   }
+
+  const collapsedEnemies = enemyCards
+    .filter(({ enemy }) => collapsedEnemyIds.has(enemy.id))
+    .map(({ enemy }) => enemy)
+  const visibleEnemyCards = enemyCards.filter(({ enemy }) => !collapsedEnemyIds.has(enemy.id))
 
   return (
     <div className="enemy-page-content ss-container">
@@ -346,12 +373,16 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
           <fieldset className="enemy-generator-options">
             <legend>Catégories d’armes principales</legend>
             <div className="enemy-generator-checkbox-list">
-              {ENEMY_WEAPON_CATEGORIES.map(({ label, value }) => <label className="enemy-generator-checkbox" key={value}>
+              {ENEMY_WEAPON_CATEGORIES.filter(({ value }) => value !== 'melee').map(({ label, value }) => <label className="enemy-generator-checkbox" key={value}>
                 <input type="checkbox" checked={weaponCategories.includes(value)} onChange={() => setWeaponCategories((current) => current.includes(value) ? current.filter((entry) => entry !== value) : [...current, value])} />
                 {label}
               </label>)}
             </div>
           </fieldset>
+          <label className="enemy-generator-checkbox">
+            <input type="checkbox" checked={weaponCategories.includes('melee')} onChange={() => setWeaponCategories((current) => current.includes('melee') ? current.filter((entry) => entry !== 'melee') : [...current, 'melee'])} />
+            Ajouter une arme Mêlée / CàC
+          </label>
           <fieldset className="enemy-generator-options">
             <legend>Types de dégâts</legend>
             <div className="enemy-generator-checkbox-list">
@@ -360,6 +391,7 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
                 {label}
               </label>)}
             </div>
+            <p>Les armes lourdes et de Mêlée / CàC ne sont pas filtrées par type de dégâts.</p>
           </fieldset>
           <button type="submit" className="ss-btn ss-btn-primary" disabled={busy}>Générer</button>
         </form>
@@ -377,11 +409,20 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
         {enemyCards.length === 0 ? (
           <div className="enemy-empty-state">Aucune fiche pour le moment. Choisissez vos paramètres pour générer un ennemi.</div>
         ) : (
-          <div className="enemy-card-grid">
-            {enemyCards.map(({ enemy, stats }) => {
-              const weaponState = localWeaponStates[enemy.id] ?? weaponsFromEnemy(enemy)
-              const isEditing = editingId === enemy.id && draft !== null
-              return (
+          <>
+            <CollapsedEnemyList
+              enemies={collapsedEnemies}
+              onRestore={(enemyId) => setCollapsedEnemyIds((current) => {
+                const next = new Set(current)
+                next.delete(enemyId)
+                return next
+              })}
+            />
+            {visibleEnemyCards.length > 0 && <div className="enemy-card-grid">
+              {visibleEnemyCards.map(({ enemy, stats }) => {
+                const weaponState = localWeaponStates[enemy.id] ?? weaponsFromEnemy(enemy)
+                const isEditing = editingId === enemy.id && draft !== null
+                return (
                 <article className={`enemy-card${enemy.masque ? ' is-hidden' : ''}`} key={enemy.id}>
                   <header className="enemy-card-header">
                     <div>
@@ -418,18 +459,22 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
                         <div className="enemy-weapon" key={`${weapon.emplacement}-${weapon.id ?? name}`}>
                           <div className="enemy-weapon-heading">
                             <strong>{name}</strong>
-                            <span>Principale</span>
+                            <span>{weapon.emplacement === 'secondaire' ? 'Mêlée / CàC' : snapshot.categorie === 'lourde' ? 'Lourde' : 'Principale'}</span>
                           </div>
                           <div className="enemy-weapon-values">
-                            <span>Chargeur {weapon.chargeurActuel} / {capacity}</span>
-                            <span>Chauffe {weapon.chauffe}%</span>
+                            {weapon.emplacement !== 'secondaire' && <>
+                              <span>Chargeur {weapon.chargeurActuel} / {capacity}</span>
+                              <span>Chauffe {weapon.chauffe}%</span>
+                            </>}
                             {damageText && <span>Dégâts {damageText}</span>}
                           </div>
                           <div className="enemy-weapon-actions">
-                            <button type="button" onClick={() => runWeaponOperation(enemy.id, 'fire')} disabled={busy || (isThermal ? weapon.chauffe >= maximumHeat : weapon.chargeurActuel <= 0)}>Tirer</button>
-                            <button type="button" onClick={() => runWeaponOperation(enemy.id, 'reload')} disabled={busy || weapon.chargeurActuel >= capacity}>Recharger</button>
-                            <button type="button" onClick={() => runWeaponOperation(enemy.id, 'cool')} disabled={busy || weapon.chauffe <= 0}>Refroidir</button>
-                            <button type="button" onClick={() => runWeaponOperation(enemy.id, 'reset')} disabled={busy}>Réinitialiser</button>
+                            {weapon.emplacement !== 'secondaire' && <>
+                              <button type="button" onClick={() => runWeaponOperation(enemy.id, weapon.emplacement, 'fire')} disabled={busy || (isThermal ? weapon.chauffe >= maximumHeat : weapon.chargeurActuel <= 0)}>Tirer</button>
+                              <button type="button" onClick={() => runWeaponOperation(enemy.id, weapon.emplacement, 'reload')} disabled={busy || weapon.chargeurActuel >= capacity}>Recharger</button>
+                              <button type="button" onClick={() => runWeaponOperation(enemy.id, weapon.emplacement, 'cool')} disabled={busy || weapon.chauffe <= 0}>Refroidir</button>
+                              <button type="button" onClick={() => runWeaponOperation(enemy.id, weapon.emplacement, 'reset')} disabled={busy}>Réinitialiser</button>
+                            </>}
                             {damageText && <button type="button" className="enemy-roll20-copy" onClick={() => copyDamage(damageText)} aria-label={`Copier les dégâts ${damageText}`} title="Copier la valeur de dégâts">
                               <Image src="/icons/roll20.png" width={22} height={22} alt="" />
                             </button>}
@@ -442,7 +487,7 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
                   <div className="enemy-card-actions">
                     <button type="button" onClick={() => isEditing ? (setEditingId(null), setDraft(null)) : editCard(enemy)} disabled={busy}>{isEditing ? 'Fermer' : 'Modifier'}</button>
                     <button type="button" onClick={() => runCardOperation('duplicate', enemy)} disabled={busy}>Dupliquer</button>
-                    <button type="button" onClick={() => runCardOperation(enemy.masque ? 'unmask' : 'mask', enemy)} disabled={busy}>{enemy.masque ? 'Afficher' : 'Masquer'}</button>
+                    <button type="button" onClick={() => setCollapsedEnemyIds((current) => new Set(current).add(enemy.id))} disabled={busy}>Réduire</button>
                     <button type="button" className="is-danger" onClick={() => runCardOperation('delete', enemy)} disabled={busy}>Supprimer</button>
                   </div>
 
@@ -474,9 +519,15 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
 
                     <div className="enemy-form-grid">
                       <label>Arme principale
-                        <select value={itemId(draft.armes[0]?.snapshot)} onChange={(event) => updateWeaponSelection(event.target.value)}>
+                        <select value={itemId(draft.armes.find((weapon) => weapon.emplacement === 'principale')?.snapshot)} onChange={(event) => updateWeaponSelection('principale', event.target.value)}>
                           <option value="">Aucune</option>
                           {weapons.map((weapon) => <option key={weapon.id} value={weapon.id}>{weapon.nom}</option>)}
+                        </select>
+                      </label>
+                      <label>Arme de Mêlée / CàC
+                        <select value={itemId(draft.armes.find((weapon) => weapon.emplacement === 'secondaire')?.snapshot)} onChange={(event) => updateWeaponSelection('secondaire', event.target.value)}>
+                          <option value="">Aucune</option>
+                          {weapons.filter((weapon) => weapon.categorie === 'melee').map((weapon) => <option key={weapon.id} value={weapon.id}>{weapon.nom}</option>)}
                         </select>
                       </label>
                       <label>Ensemble d’armure
@@ -494,9 +545,10 @@ export function EnemiesClient({ enemyCards, specializations, skills, species, we
                     </div>
                   </div>}
                 </article>
-              )
-            })}
-          </div>
+                )
+              })}
+            </div>}
+          </>
         )}
       </section>
     </div>
